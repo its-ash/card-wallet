@@ -550,7 +550,7 @@ class _CardFormScreenState extends State<CardFormScreen> {
               ),
               const UiGap(UiSpace.sm),
               SizedBox(
-                height: 76,
+                height: 86,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: designs.length,
@@ -570,44 +570,80 @@ class _CardFormScreenState extends State<CardFormScreen> {
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 140),
-                        width: 112,
-                        padding: const EdgeInsets.all(10),
+                        width: 132,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: d.gradient,
-                          ),
+                          gradient: d.hasArtwork
+                              ? null
+                              : LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: d.gradient,
+                                ),
                           border: Border.all(
-                            color: selected
-                                ? colors.accent
-                                : colors.border,
+                            color: selected ? colors.accent : colors.border,
                             width: selected ? 2.5 : 1,
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          fit: StackFit.expand,
                           children: [
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: selected
-                                  ? Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 16,
-                                      color: d.inkColor,
-                                    )
-                                  : const SizedBox(height: 16),
-                            ),
-                            Text(
-                              d.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: d.inkColor,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                            if (d.hasArtwork)
+                              Image.asset(d.imageAsset!, fit: BoxFit.cover),
+                            if (d.hasArtwork)
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      stops: const [0.45, 1.0],
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.78),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.topRight,
+                                    child: selected
+                                        ? Container(
+                                            decoration: const BoxDecoration(
+                                              color: Colors.black54,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            padding: const EdgeInsets.all(2),
+                                            child: const Icon(
+                                              Icons.check_circle_rounded,
+                                              size: 16,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const SizedBox(height: 20),
+                                  ),
+                                  Text(
+                                    d.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: d.hasArtwork
+                                          ? Colors.white
+                                          : d.inkColor,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],

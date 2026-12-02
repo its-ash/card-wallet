@@ -115,9 +115,35 @@ void main() {
     await tester.pumpWidget(CardApp(controller: ctrl));
     await tester.pumpAndSettle();
 
-    expect(find.text('HDFC BANK'), findsOneWidget);
-    expect(find.text('ID CARDS'), findsOneWidget);
-    expect(find.text('INCOME TAX DEPARTMENT'), findsOneWidget);
+    // Default vertical Cover Flow slide view sorts all cards A-Z together (1/3 = Aadhaar Card).
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('P'), findsOneWidget);
+    expect(find.text('R'), findsOneWidget);
+
+    // Tapping 'R' on the right-side alphabet rail jumps straight to Regalia Gold (3/3).
+    await tester.tap(find.text('R'));
+    await tester.pumpAndSettle();
+    expect(find.text('Regalia Gold'), findsOneWidget);
+    expect(find.text('3/3'), findsOneWidget);
+
+    // Quick copy from Cover Flow bar copies Regalia Gold's number directly.
+    await tester.tap(find.text('Copy').first);
+    await tester.pump();
+    expect(platform.lastCopied, '4532015112830366');
+    await ctrl.clearClipboardNow();
+    UiToast.dismissAll();
+    await tester.pumpAndSettle();
+
+    // Tapping 'P' jumps straight to PAN Card (2/3).
+    await tester.tap(find.text('P'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
+
+    // Toggle to unified Wallet Stack view.
+    await tester.tap(find.byTooltip('Switch to stack view'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Switch to slide view'), findsOneWidget);
 
     // Search filters to PAN card and lets user open and copy directly.
     await tester.tap(find.byTooltip('Search cards'));

@@ -3,8 +3,8 @@
   "name": "Card",
   "repo": "its-ash/card",
   "package": "com.itsash.card",
-  "tagline": "Offline encrypted wallet for credit cards, Aadhaar, and PAN with camera scan and bank designs.",
-  "description": "Card is an offline, fingerprint-locked Android wallet for your credit cards, debit cards, Aadhaar, and PAN cards. Scan any card with your camera to auto-read the number, expiry, holder name, and bank design on-device, confirm before saving, and keep encrypted front and back photos inside the app. Includes bundled logos and authentic card designs for major Indian and global banks, instant search, one-tap sensitive clipboard copy with auto-clear, FLAG_SECURE screenshot protection, and passphrase-encrypted .cardvault backups. No account, no cloud, no tracking.",
+  "tagline": "Offline encrypted wallet for credit cards, Aadhaar, and PAN with on-device OCR & 55 bank designs.",
+  "description": "Card is an offline, fingerprint-locked Android wallet for your credit cards, debit cards, Aadhaar, and PAN cards. Scan any card with your camera to auto-read the number, expiry, holder name, and official bank card image on-device, confirm before saving, and keep encrypted front and back photos inside the app. Scroll effortlessly through all your cards in a 3D cylindrical vertical roll with an A–Z alphabet rail or Wallet stack view, search instantly, copy numbers with sensitive clipboard auto-clear, and back up with passphrase-encrypted .cardvault files. No account, no cloud, no tracking.",
   "category": "Security",
   "icon": "assets/icon/logo-1024.png",
   "homepage": "https://card.itsash.in/"

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:card/core/bank_catalog.dart';
 import 'package:card/core/card_model.dart';
 import 'package:card/core/card_ocr.dart';
@@ -138,6 +140,32 @@ RAMESH JANGID
       expect(card.matchesQuery('0366'), isTrue);
       expect(card.matchesQuery('visa'), isTrue);
       expect(card.matchesQuery('sbi', bankName: 'HDFC Bank'), isFalse);
+    });
+
+    test('Disambiguates shared card names across Indian banks and verifies bundled artwork files', () {
+      final hdfcM = BankCatalog.detectBankAndDesign(ocrText: 'HDFC BANK MILLENNIA');
+      expect(hdfcM.bank.id, 'hdfc');
+      expect(hdfcM.design.id, 'hdfc_millennia');
+      expect(hdfcM.design.hasArtwork, isTrue);
+
+      final idfcM = BankCatalog.detectBankAndDesign(ocrText: 'IDFC FIRST BANK MILLENNIA');
+      expect(idfcM.bank.id, 'idfc');
+      expect(idfcM.design.id, 'idfc_millennia');
+
+      final axisSel = BankCatalog.detectBankAndDesign(ocrText: 'AXIS BANK SELECT');
+      expect(axisSel.bank.id, 'axis');
+      expect(axisSel.design.id, 'axis_select');
+
+      final idfcSel = BankCatalog.detectBankAndDesign(ocrText: 'IDFC FIRST SELECT');
+      expect(idfcSel.bank.id, 'idfc');
+      expect(idfcSel.design.id, 'idfc_select');
+
+      // Every declared imageAsset in BankCatalog must exist on disk.
+      final withArt = BankCatalog.designs.where((d) => d.hasArtwork).toList();
+      expect(withArt.length, greaterThanOrEqualTo(50));
+      for (final d in withArt) {
+        expect(File(d.imageAsset!).existsSync(), isTrue, reason: 'Missing ${d.imageAsset}');
+      }
     });
   });
 }

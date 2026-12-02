@@ -29,6 +29,7 @@ class AppController extends ChangeNotifier {
   static const _kSecureScreen = 'card_secure_screen';
   static const _kAutoLockSeconds = 'card_auto_lock_seconds';
   static const _kClipboardClearSeconds = 'card_clipboard_clear_seconds';
+  static const _kSlideView = 'card_home_slide_view';
 
   final CardPlatform platform;
   final CardVault vault;
@@ -59,6 +60,7 @@ class AppController extends ChangeNotifier {
   bool get secureScreen => prefs.getBool(_kSecureScreen) ?? true;
   int get autoLockSeconds => prefs.getInt(_kAutoLockSeconds) ?? 0;
   int get clipboardClearSeconds => prefs.getInt(_kClipboardClearSeconds) ?? 45;
+  bool get slideView => prefs.getBool(_kSlideView) ?? true;
 
   String? get lastCopiedLabel => _lastCopiedLabel;
   int get clipboardSecondsLeft {
@@ -69,16 +71,23 @@ class AppController extends ChangeNotifier {
   }
 
   List<CardItem> get filteredCards {
-    if (_searchQuery.trim().isEmpty) return allCards;
-    return _cards.where((card) {
-      final bank = BankCatalog.bankById(card.bankId);
-      final design = BankCatalog.designById(card.designId);
-      return card.matchesQuery(
-        _searchQuery,
-        bankName: bank.name,
-        designName: design.name,
-      );
-    }).toList();
+    final base = _searchQuery.trim().isEmpty
+        ? List<CardItem>.from(_cards)
+        : _cards.where((card) {
+            final bank = BankCatalog.bankById(card.bankId);
+            final design = BankCatalog.designById(card.designId);
+            return card.matchesQuery(
+              _searchQuery,
+              bankName: bank.name,
+              designName: design.name,
+            );
+          }).toList();
+    base.sort((a, b) {
+      final aTitle = (a.label.trim().isNotEmpty ? a.label.trim() : a.kind.displayName).toLowerCase();
+      final bTitle = (b.label.trim().isNotEmpty ? b.label.trim() : b.kind.displayName).toLowerCase();
+      return aTitle.compareTo(bTitle);
+    });
+    return base;
   }
 
   List<CardItem> get paymentCards =>
@@ -359,6 +368,11 @@ class AppController extends ChangeNotifier {
 
   Future<void> setClipboardClearSeconds(int seconds) async {
     await prefs.setInt(_kClipboardClearSeconds, seconds);
+    notifyListeners();
+  }
+
+  Future<void> setSlideView(bool slide) async {
+    await prefs.setBool(_kSlideView, slide);
     notifyListeners();
   }
 

@@ -6,10 +6,10 @@ Offline encrypted wallet for credit cards, Aadhaar, and PAN with camera scan and
 
 ## Features
 
-- **Wallet-style stacked decks**: overlapping bank cards on top and government IDs (Aadhaar & PAN) below, with smooth flip-to-back CVV reveal.
+- **3D cylindrical vertical roll + A–Z rail**: scroll smoothly through all your credit cards, debit cards, Aadhaar, and PAN together with the highlighted card locked dead-center, a right-side A–Z index rail, one-tap copy bar, and a toggle to classic Wallet Stack view.
+- **55 bundled Indian bank card designs**: real offline WebP card artwork for HDFC, SBI, ICICI, Axis, IDFC FIRST, Amex, AU, Federal/Jupiter, HSBC, Standard Chartered, YES, RBL, Kotak, IndusInd, OneCard, and BOB — auto-matched on camera scan or entry.
 - **Offline camera scan + confirm**: on-device ML Kit OCR auto-reads credit/debit card numbers (Luhn-checked), expiry, holder name, bank, network, Aadhaar (Verhoeff-checked), and PAN before you confirm and save.
-- **Bundled bank logos & card designs**: offline SVG logos and authentic card skins for major Indian and international banks (HDFC, SBI, ICICI, Axis, Kotak, IDFC First, IndusInd, Amex, OneCard, YES, RBL, AU, Federal, BOB, PNB, Canara, Union, HSBC, Standard Chartered, Revolut, Monzo, and more).
-- **Encrypted front & back photos**: keeps captured photos AES-256-GCM encrypted inside the app (never in your gallery) with pinch-to-zoom and optional KYC photo share.
+- **Encrypted front & back photos**: keeps captured photos AES-256-GCM encrypted inside the app (never in your gallery), accessible below Cardholder Name with full-screen pinch-to-zoom and optional KYC share.
 - **One-tap copy + auto-clear**: copy card numbers, expiry, CVV, Aadhaar (or Masked Aadhaar), and PAN with Android sensitive clipboard marking and automatic clipboard clearing.
 - **Always fingerprint-locked**: Android `BiometricPrompt` gate on every open and resume, Android Keystore hardware-bound AES-256-GCM encryption, `FLAG_SECURE` screenshot blocking, instant search, and passphrase-encrypted `.cardvault` backups.
 

@@ -133,6 +133,21 @@ class VisualCardThumbnail extends StatelessWidget {
 
     final bank = BankCatalog.bankById(card.bankId);
     final design = BankCatalog.designById(card.designId);
+    if (design.hasArtwork) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.16),
+            width: 0.6,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset(design.imageAsset!, fit: BoxFit.cover),
+      );
+    }
     return Container(
       width: width,
       height: height,
@@ -228,6 +243,18 @@ class _PaymentCardFront extends StatelessWidget {
   Widget build(BuildContext context) {
     final bank = BankCatalog.bankById(card.bankId);
     final design = BankCatalog.designById(card.designId);
+
+    // Render authentic bundled Indian bank card image when available.
+    if (design.hasArtwork) {
+      return _ArtworkPaymentCardFront(
+        card: card,
+        bank: bank,
+        design: design,
+        revealNumber: revealNumber,
+        borderRadius: borderRadius,
+      );
+    }
+
     final ink = design.inkColor;
     final muted = design.mutedInkColor;
     final numberText =
@@ -429,6 +456,173 @@ class _PaymentCardFront extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArtworkPaymentCardFront extends StatelessWidget {
+  const _ArtworkPaymentCardFront({
+    required this.card,
+    required this.bank,
+    required this.design,
+    required this.revealNumber,
+    required this.borderRadius,
+  });
+
+  final CardItem card;
+  final BankInfo bank;
+  final CardDesign design;
+  final bool revealNumber;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final numberText =
+        revealNumber ? card.formattedNumber : card.maskedNumber;
+    final hasBottomMeta = numberText.isNotEmpty ||
+        (revealNumber && (card.holderName.isNotEmpty || card.expiry.isNotEmpty));
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        color: design.gradient.first,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.44),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              design.imageAsset!,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+            ),
+            // Crisp specular top border highlight for stacked cards
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 1.2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.08),
+                      Colors.white.withValues(alpha: 0.34),
+                      Colors.white.withValues(alpha: 0.08),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (revealNumber && hasBottomMeta)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 22, 16, 13),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.0),
+                        Colors.black.withValues(alpha: 0.82),
+                        Colors.black.withValues(alpha: 0.92),
+                      ],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (numberText.isNotEmpty)
+                        Text(
+                          numberText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiTypography.mono(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ).copyWith(letterSpacing: 1.2),
+                        ),
+                      if (card.holderName.isNotEmpty || card.expiry.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            if (card.holderName.isNotEmpty)
+                              Expanded(
+                                child: Text(
+                                  card.holderName.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.84),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ),
+                            if (card.expiry.isNotEmpty)
+                              Text(
+                                'EXP ${card.expiry}',
+                                style: UiTypography.mono(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+            else if (numberText.isNotEmpty)
+              Positioned(
+                left: 14,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.62),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      width: 0.6,
+                    ),
+                  ),
+                  child: Text(
+                    numberText,
+                    style: UiTypography.mono(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ).copyWith(letterSpacing: 1.1),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

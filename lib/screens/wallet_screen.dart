@@ -7,6 +7,7 @@ import '../app/app_controller.dart';
 import '../core/bank_catalog.dart';
 import '../core/card_model.dart';
 import '../services/ocr_service.dart';
+import '../widgets/cover_flow_deck.dart';
 import '../widgets/visual_card.dart';
 import '../widgets/wallet_card_stack.dart';
 import 'card_detail_screen.dart';
@@ -249,9 +250,79 @@ class _WalletScreenState extends State<WalletScreen> {
     final canvasBg = isDark ? const Color(0xFF000000) : colors.background;
 
     final all = _ctrl.allCards;
-    final payment = _ctrl.paymentCards;
-    final govIds = _ctrl.idCards;
+    final filtered = _ctrl.filteredCards;
     final searching = _ctrl.searchQuery.trim().isNotEmpty;
+
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Card',
+              style: text.displaySmall?.copyWith(
+                color: colors.text,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.6,
+              ),
+            ),
+          ),
+          _HeaderCircleButton(
+            icon: _ctrl.slideView
+                ? Icons.layers_rounded
+                : Icons.view_carousel_rounded,
+            tooltip: _ctrl.slideView
+                ? 'Switch to stack view'
+                : 'Switch to slide view',
+            onTap: () => _ctrl.setSlideView(!_ctrl.slideView),
+          ),
+          const SizedBox(width: 10),
+          _HeaderCircleButton(
+            icon: _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+            tooltip: _searchOpen ? 'Close search' : 'Search cards',
+            onTap: _toggleSearch,
+          ),
+          const SizedBox(width: 10),
+          _HeaderCircleButton(
+            icon: Icons.settings_outlined,
+            tooltip: 'Settings',
+            onTap: _openSettings,
+          ),
+          const SizedBox(width: 10),
+          _HeaderCircleButton(
+            icon: Icons.add_rounded,
+            tooltip: 'Add card',
+            prominent: true,
+            onTap: _showAddOptions,
+          ),
+        ],
+      ),
+    );
+
+    final searchBar = _searchOpen
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: UiSearchField(
+              controller: _searchController,
+              focusNode: _searchFocus,
+              hint: 'Search bank, card, last 4, Aadhaar, PAN…',
+              onChanged: _ctrl.setSearchQuery,
+              onClear: () => _ctrl.setSearchQuery(''),
+            ),
+          )
+        : null;
+
+    final clipboardBanner = (_ctrl.lastCopiedLabel != null &&
+            _ctrl.clipboardSecondsLeft > 0)
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: _ClipboardBanner(
+              label: _ctrl.lastCopiedLabel!,
+              secondsLeft: _ctrl.clipboardSecondsLeft,
+              onClear: _ctrl.clearClipboardNow,
+            ),
+          )
+        : null;
 
     return UiLoadingOverlay(
       loading: _importingGallery,
@@ -259,131 +330,56 @@ class _WalletScreenState extends State<WalletScreen> {
       child: Scaffold(
         backgroundColor: canvasBg,
         body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Card',
-                          style: text.displaySmall?.copyWith(
-                            color: colors.text,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
+          child: !searching && _ctrl.slideView && all.isNotEmpty
+              ? Column(
+                  children: [
+                    header,
+                    ?searchBar,
+                    ?clipboardBanner,
+                    Expanded(
+                      child: CoverFlowCardDeck(
+                        cards: filtered,
+                        onTapCard: _openDetail,
+                        onLongPressCard: _onCardLongPress,
+                        onQuickCopy: _copyCardNumber,
+                      ),
+                    ),
+                  ],
+                )
+              : CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(child: header),
+                    if (searchBar != null) SliverToBoxAdapter(child: searchBar),
+                    if (clipboardBanner != null)
+                      SliverToBoxAdapter(child: clipboardBanner),
+                    if (all.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _EmptyWalletView(
+                          onScan: _openCameraScanner,
+                          onManual: _showAddOptions,
+                        ),
+                      )
+                    else if (searching)
+                      _buildSearchResults(context, filtered)
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 6, 18, 36),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 460),
+                              child: WalletCardStack(
+                                cards: filtered,
+                                onTapCard: _openDetail,
+                                onLongPressCard: _onCardLongPress,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      _HeaderCircleButton(
-                        icon: _searchOpen
-                            ? Icons.close_rounded
-                            : Icons.search_rounded,
-                        tooltip: _searchOpen ? 'Close search' : 'Search cards',
-                        onTap: _toggleSearch,
-                      ),
-                      const SizedBox(width: 10),
-                      _HeaderCircleButton(
-                        icon: Icons.settings_outlined,
-                        tooltip: 'Settings',
-                        onTap: _openSettings,
-                      ),
-                      const SizedBox(width: 10),
-                      _HeaderCircleButton(
-                        icon: Icons.add_rounded,
-                        tooltip: 'Add card',
-                        prominent: true,
-                        onTap: _showAddOptions,
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ),
-              if (_searchOpen)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: UiSearchField(
-                      controller: _searchController,
-                      focusNode: _searchFocus,
-                      hint: 'Search bank, card, last 4, Aadhaar, PAN…',
-                      onChanged: _ctrl.setSearchQuery,
-                      onClear: () => _ctrl.setSearchQuery(''),
-                    ),
-                  ),
-                ),
-              if (_ctrl.lastCopiedLabel != null &&
-                  _ctrl.clipboardSecondsLeft > 0)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                    child: _ClipboardBanner(
-                      label: _ctrl.lastCopiedLabel!,
-                      secondsLeft: _ctrl.clipboardSecondsLeft,
-                      onClear: _ctrl.clearClipboardNow,
-                    ),
-                  ),
-                ),
-              if (all.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _EmptyWalletView(
-                    onScan: _openCameraScanner,
-                    onManual: _showAddOptions,
-                  ),
-                )
-              else if (searching)
-                _buildSearchResults(context, _ctrl.filteredCards)
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 36),
-                  sliver: SliverToBoxAdapter(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (payment.isNotEmpty)
-                              WalletCardStack(
-                                cards: payment,
-                                onTapCard: _openDetail,
-                                onLongPressCard: _onCardLongPress,
-                              ),
-                            if (payment.isNotEmpty && govIds.isNotEmpty)
-                              const SizedBox(height: 26),
-                            if (govIds.isNotEmpty) ...[
-                              if (payment.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    left: 4,
-                                    bottom: 10,
-                                  ),
-                                  child: Text(
-                                    'ID CARDS',
-                                    style: text.labelSmall?.copyWith(
-                                      color: colors.textSubtle,
-                                      letterSpacing: 1.2,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              WalletCardStack(
-                                cards: govIds,
-                                onTapCard: _openDetail,
-                                onLongPressCard: _onCardLongPress,
-                                peekHeight: 54,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
         ),
       ),
     );
