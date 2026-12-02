@@ -1,0 +1,38 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="c1" x1="220" y1="250" x2="804" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="c2" x1="220" y1="330" x2="804" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="c3" x1="220" y1="420" x2="804" y2="770" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B5B"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="290" y1="530" x2="380" y2="596" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Top emerald card -->
+  <rect x="236" y="256" width="552" height="310" rx="52" fill="url(#c1)"/>
+  <!-- Middle indigo-blue card -->
+  <rect x="220" y="340" width="584" height="330" rx="54" fill="url(#c2)"/>
+  <!-- Front coral-red card -->
+  <rect x="204" y="428" width="616" height="360" rx="56" fill="url(#c3)"/>
+  <!-- Subtle specular top highlight on front card -->
+  <rect x="204" y="428" width="616" height="360" rx="56" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="5"/>
+  <!-- Metallic EMV chip -->
+  <rect x="276" y="534" width="102" height="76" rx="16" fill="url(#chip)"/>
+  <!-- Masked card dots -->
+  <circle cx="294" cy="702" r="14" fill="#FFFFFF" fill-opacity="0.92"/>
+  <circle cx="338" cy="702" r="14" fill="#FFFFFF" fill-opacity="0.92"/>
+  <circle cx="382" cy="702" r="14" fill="#FFFFFF" fill-opacity="0.92"/>
+  <circle cx="426" cy="702" r="14" fill="#FFFFFF" fill-opacity="0.92"/>
+  <!-- Overlapping network rings -->
+  <circle cx="672" cy="696" r="38" fill="#FFFFFF" fill-opacity="0.88"/>
+  <circle cx="718" cy="696" r="38" fill="#FDE047" fill-opacity="0.82"/>
+</svg>

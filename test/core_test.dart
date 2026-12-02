@@ -1,0 +1,143 @@
+import 'package:card/core/bank_catalog.dart';
+import 'package:card/core/card_model.dart';
+import 'package:card/core/card_ocr.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('Checksums & Network detection', () {
+    test('Luhn validates payment numbers', () {
+      expect(CardOcrParser.luhnValid('4532 0151 1283 0366'), isTrue);
+      expect(CardOcrParser.luhnValid('4532 0151 1283 0367'), isFalse);
+      expect(CardOcrParser.luhnValid('378282246310005'), isTrue);
+    });
+
+    test('Verhoeff validates 12-digit Aadhaar numbers', () {
+      // 999999990019 is UIDAI's official sample Verhoeff-valid test Aadhaar.
+      expect(CardOcrParser.verhoeffValid('9999 9999 0019'), isTrue);
+      expect(CardOcrParser.verhoeffValid('9999 9999 0018'), isFalse);
+      expect(CardOcrParser.verhoeffValid('1234 5678 9012'), isFalse);
+    });
+
+    test('PAN format validation', () {
+      expect(CardOcrParser.panValid('ABCDE1234F'), isTrue);
+      expect(CardOcrParser.panValid('12345ABCD6'), isFalse);
+      expect(CardOcrParser.panValid('ABCDE1234'), isFalse);
+    });
+
+    test('Detects Visa, Mastercard, RuPay, and Amex networks', () {
+      expect(BankCatalog.detectNetwork('4375510012345678'), CardNetwork.visa);
+      expect(BankCatalog.detectNetwork('5241780012345678'), CardNetwork.mastercard);
+      expect(BankCatalog.detectNetwork('2221000012345678'), CardNetwork.mastercard);
+      expect(BankCatalog.detectNetwork('6521500012345678'), CardNetwork.rupay);
+      expect(BankCatalog.detectNetwork('6070940012345678'), CardNetwork.rupay);
+      expect(BankCatalog.detectNetwork('378282246310005'), CardNetwork.amex);
+    });
+  });
+
+  group('CardOcrParser', () {
+    test('Parses HDFC Regalia Gold credit card from OCR text', () {
+      const sample = '''
+HDFC BANK
+REGALIA GOLD
+4532 0151 1283 0366
+VALID FROM 04/24  VALID THRU 04/29
+ASHVINI JANGID
+VISA
+''';
+      final res = CardOcrParser.parse(sample);
+      expect(res.kind, CardKind.payment);
+      expect(res.number, '4532015112830366');
+      expect(res.expiry, '04/29');
+      expect(res.holderName, 'Ashvini Jangid');
+      expect(res.bankId, 'hdfc');
+      expect(res.designId, 'hdfc_regalia');
+      expect(res.network, CardNetwork.visa);
+    });
+
+    test('Parses vertically stacked SBI Cashback card + back CVV', () {
+      const front = '''
+SBI Card
+CASHBACK
+4532
+0151
+1283
+0366
+EXP 11/28
+ROHAN SHARMA
+''';
+      final frontRes = CardOcrParser.parse(front);
+      expect(frontRes.bankId, 'sbi');
+      expect(frontRes.designId, 'sbi_cashback');
+      expect(frontRes.number, '4532015112830366');
+      expect(frontRes.expiry, '11/28');
+      expect(frontRes.holderName, 'Rohan Sharma');
+
+      const back = '''
+AUTHORIZED SIGNATURE
+CVV 847
+''';
+      final backRes = CardOcrParser.parse(back, isBackSide: true);
+      expect(backRes.cvv, '847');
+    });
+
+    test('Parses Aadhaar card and skips 16-digit VID', () {
+      const sample = '''
+GOVERNMENT OF INDIA
+UNIQUE IDENTIFICATION AUTHORITY OF INDIA
+Ashvini Jangid
+DOB: 15/08/1996
+MALE
+9999 9999 0019
+VID: 9123 4567 8901 2345
+''';
+      final res = CardOcrParser.parse(sample);
+      expect(res.kind, CardKind.aadhaar);
+      expect(res.number, '999999990019');
+      expect(res.holderName, 'Ashvini Jangid');
+      expect(res.dob, '15/08/1996');
+      expect(res.gender, 'Male');
+    });
+
+    test('Parses PAN card and repairs OCR confusion characters', () {
+      const sample = '''
+INCOME TAX DEPARTMENT
+GOVT. OF INDIA
+Permanent Account Number Card
+ABCPJ12O4F
+Name
+ASHVINI JANGID
+Father's Name
+RAMESH JANGID
+15/08/1996
+''';
+      final res = CardOcrParser.parse(sample);
+      expect(res.kind, CardKind.pan);
+      expect(res.number, 'ABCPJ1204F');
+      expect(res.holderName, 'Ashvini Jangid');
+      expect(res.fatherName, 'Ramesh Jangid');
+      expect(res.dob, '15/08/1996');
+    });
+
+    test('CardItem search matches bank, last 4, label, and ID types', () {
+      final now = DateTime.utc(2026, 1, 1);
+      final card = CardItem(
+        id: '1',
+        kind: CardKind.payment,
+        bankId: 'hdfc',
+        designId: 'hdfc_regalia',
+        network: CardNetwork.visa,
+        number: '4532015112830366',
+        holderName: 'Ashvini Jangid',
+        label: 'Regalia Gold',
+        createdAt: now,
+        updatedAt: now,
+      );
+      expect(card.maskedNumber, '•••• 0366');
+      expect(card.formattedNumber, '4532 0151 1283 0366');
+      expect(card.matchesQuery('hdfc', bankName: 'HDFC Bank'), isTrue);
+      expect(card.matchesQuery('0366'), isTrue);
+      expect(card.matchesQuery('visa'), isTrue);
+      expect(card.matchesQuery('sbi', bankName: 'HDFC Bank'), isFalse);
+    });
+  });
+}
