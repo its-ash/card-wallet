@@ -13,8 +13,6 @@ import '../core/card_model.dart';
 import '../widgets/visual_card.dart';
 import 'card_form_screen.dart';
 
-enum _DetailViewMode { card, frontPhoto, backPhoto }
-
 class CardDetailScreen extends StatefulWidget {
   const CardDetailScreen({
     super.key,
@@ -30,7 +28,6 @@ class CardDetailScreen extends StatefulWidget {
 }
 
 class _CardDetailScreenState extends State<CardDetailScreen> {
-  _DetailViewMode _viewMode = _DetailViewMode.card;
   bool _showBack = false;
   bool _revealNumber = true;
   bool _revealCvv = false;
@@ -99,6 +96,22 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     }
   }
 
+  Future<void> _openPhotoViewer(CardItem card, {required bool initialBack}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _FullPhotoViewerScreen(
+          title: card.label.isNotEmpty ? card.label : card.kind.displayName,
+          frontPhoto: _frontPhoto,
+          backPhoto: _backPhoto,
+          initialBack: initialBack,
+          onShare: (bytes, side) =>
+              _sharePhoto(bytes, '${card.kind.name}_$side'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _edit(CardItem card) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -110,7 +123,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       ),
     );
     if (mounted) {
-      setState(() => _viewMode = _DetailViewMode.card);
       await _loadPhotos();
     }
   }
@@ -153,11 +165,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     final hasFront = card.frontPhotoId != null;
     final hasBack = card.backPhotoId != null;
 
-    if ((_viewMode == _DetailViewMode.frontPhoto && !hasFront) ||
-        (_viewMode == _DetailViewMode.backPhoto && !hasBack)) {
-      _viewMode = _DetailViewMode.card;
-    }
-
     return UiScaffold(
       appBar: UiAppBar(
         title: card.label.isNotEmpty ? card.label : card.kind.displayName,
@@ -179,102 +186,57 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (hasFront || hasBack) ...[
-            UiSegmentedControl<_DetailViewMode>(
-              [
-                const UiSegment(_DetailViewMode.card, label: 'Card'),
-                if (hasFront)
-                  UiSegment(
-                    _DetailViewMode.frontPhoto,
-                    label: hasBack ? 'Front Photo' : 'Photo',
-                  ),
-                if (hasBack)
-                  const UiSegment(
-                    _DetailViewMode.backPhoto,
-                    label: 'Back Photo',
-                  ),
-              ],
-              value: _viewMode,
-              expand: true,
-              onChanged: (v) => setState(() => _viewMode = v),
+          Hero(
+            tag: 'card-hero-${card.id}',
+            child: Material(
+              color: Colors.transparent,
+              child: card.isPayment
+                  ? FlippableVisualCard(
+                      card: card,
+                      showBack: _showBack,
+                      revealNumber: _revealNumber,
+                      revealCvv: _revealCvv,
+                      onTap: () => setState(() => _showBack = !_showBack),
+                    )
+                  : VisualCard(
+                      card: card,
+                      revealNumber: _revealNumber,
+                    ),
             ),
-            const UiGap(UiSpace.lg),
-          ],
-
-          if (_viewMode == _DetailViewMode.card) ...[
-            Hero(
-              tag: 'card-hero-${card.id}',
-              child: Material(
-                color: Colors.transparent,
-                child: card.isPayment
-                    ? FlippableVisualCard(
-                        card: card,
-                        showBack: _showBack,
-                        revealNumber: _revealNumber,
-                        revealCvv: _revealCvv,
-                        onTap: () => setState(() => _showBack = !_showBack),
-                      )
-                    : VisualCard(
-                        card: card,
-                        revealNumber: _revealNumber,
-                      ),
+          ),
+          const UiGap(UiSpace.md),
+          Row(
+            children: [
+              Expanded(
+                child: UiButton(
+                  _revealNumber
+                      ? (card.kind == CardKind.aadhaar
+                          ? 'Mask Number'
+                          : 'Hide Number')
+                      : 'Show Number',
+                  icon: _revealNumber
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  variant: UiButtonVariant.secondary,
+                  size: UiSize.sm,
+                  onPressed: () =>
+                      setState(() => _revealNumber = !_revealNumber),
+                ),
               ),
-            ),
-            const UiGap(UiSpace.md),
-            Row(
-              children: [
+              if (card.isPayment) ...[
+                const UiGap(UiSpace.sm),
                 Expanded(
                   child: UiButton(
-                    _revealNumber
-                        ? (card.kind == CardKind.aadhaar
-                            ? 'Mask Number'
-                            : 'Hide Number')
-                        : 'Show Number',
-                    icon: _revealNumber
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+                    _showBack ? 'Show Front' : 'Flip for CVV',
+                    icon: Icons.flip_rounded,
                     variant: UiButtonVariant.secondary,
                     size: UiSize.sm,
-                    onPressed: () =>
-                        setState(() => _revealNumber = !_revealNumber),
+                    onPressed: () => setState(() => _showBack = !_showBack),
                   ),
                 ),
-                if (card.isPayment) ...[
-                  const UiGap(UiSpace.sm),
-                  Expanded(
-                    child: UiButton(
-                      _showBack ? 'Show Front' : 'Flip for CVV',
-                      icon: Icons.flip_rounded,
-                      variant: UiButtonVariant.secondary,
-                      size: UiSize.sm,
-                      onPressed: () => setState(() => _showBack = !_showBack),
-                    ),
-                  ),
-                ],
               ],
-            ),
-          ] else ...[
-            _PhotoViewerCard(
-              bytes: _viewMode == _DetailViewMode.frontPhoto
-                  ? _frontPhoto
-                  : _backPhoto,
-              loading: _loadingPhotos,
-              label: _viewMode == _DetailViewMode.frontPhoto
-                  ? 'Captured front photo'
-                  : 'Captured back photo',
-              onShare: () {
-                final bytes = _viewMode == _DetailViewMode.frontPhoto
-                    ? _frontPhoto
-                    : _backPhoto;
-                if (bytes != null) {
-                  _sharePhoto(
-                    bytes,
-                    '${card.kind.name}_${_viewMode == _DetailViewMode.frontPhoto ? "front" : "back"}',
-                  );
-                }
-              },
-            ),
-          ],
+            ],
+          ),
 
           if (_ctrl.lastCopiedLabel != null &&
               _ctrl.clipboardSecondsLeft > 0) ...[
@@ -309,11 +271,47 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ),
 
           const UiGap(UiSpace.lg),
-          // Structured copyable detail rows
+          // Structured copyable detail rows (ends with Cardholder Name / ID details)
           UiListGroup(
             header: 'Quick Copy',
             children: _buildCopyRows(context, card, colors, text),
           ),
+
+          // Captured photo option at the bottom after Cardholder Name
+          if (hasFront || hasBack) ...[
+            const UiGap(UiSpace.lg),
+            UiListGroup(
+              header: 'Captured Photo',
+              children: [
+                if (hasFront)
+                  UiListTile(
+                    hasBack ? 'Front Photo' : 'View Captured Photo',
+                    subtitle: 'Encrypted on device · tap to view & zoom',
+                    leading: _PhotoThumb(
+                      bytes: _frontPhoto,
+                      loading: _loadingPhotos,
+                    ),
+                    chevron: true,
+                    onTap: _frontPhoto == null
+                        ? null
+                        : () => _openPhotoViewer(card, initialBack: false),
+                  ),
+                if (hasBack)
+                  UiListTile(
+                    'Back Photo',
+                    subtitle: 'Encrypted on device · tap to view & zoom',
+                    leading: _PhotoThumb(
+                      bytes: _backPhoto,
+                      loading: _loadingPhotos,
+                    ),
+                    chevron: true,
+                    onTap: _backPhoto == null
+                        ? null
+                        : () => _openPhotoViewer(card, initialBack: true),
+                  ),
+              ],
+            ),
+          ],
           const UiGap(UiSpace.xl),
         ],
       ),
@@ -465,69 +463,140 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 }
 
-class _PhotoViewerCard extends StatelessWidget {
-  const _PhotoViewerCard({
-    required this.bytes,
-    required this.loading,
-    required this.label,
-    required this.onShare,
-  });
+class _PhotoThumb extends StatelessWidget {
+  const _PhotoThumb({required this.bytes, required this.loading});
 
   final Uint8List? bytes;
   final bool loading;
-  final String label;
-  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: kCardAspectRatio,
-          child: Container(
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: colors.border),
+    return Container(
+      width: 52,
+      height: 36,
+      decoration: BoxDecoration(
+        color: colors.surfaceMuted,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: loading
+          ? const Center(child: UiSpinner(size: 16))
+          : bytes == null
+              ? Icon(
+                  Icons.photo_outlined,
+                  size: 18,
+                  color: colors.textMuted,
+                )
+              : Image.memory(bytes!, fit: BoxFit.cover),
+    );
+  }
+}
+
+class _FullPhotoViewerScreen extends StatefulWidget {
+  const _FullPhotoViewerScreen({
+    required this.title,
+    required this.frontPhoto,
+    required this.backPhoto,
+    required this.initialBack,
+    required this.onShare,
+  });
+
+  final String title;
+  final Uint8List? frontPhoto;
+  final Uint8List? backPhoto;
+  final bool initialBack;
+  final void Function(Uint8List bytes, String side) onShare;
+
+  @override
+  State<_FullPhotoViewerScreen> createState() => _FullPhotoViewerScreenState();
+}
+
+class _FullPhotoViewerScreenState extends State<_FullPhotoViewerScreen> {
+  late bool _showingBack;
+
+  @override
+  void initState() {
+    super.initState();
+    _showingBack = widget.initialBack && widget.backPhoto != null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBoth = widget.frontPhoto != null && widget.backPhoto != null;
+    final currentBytes = _showingBack ? widget.backPhoto : widget.frontPhoto;
+    final sideLabel = _showingBack ? 'Back' : 'Front';
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text('${widget.title} · $sideLabel'),
+        actions: [
+          if (currentBytes != null)
+            IconButton(
+              icon: const Icon(Icons.share_outlined),
+              tooltip: 'Share photo',
+              onPressed: () => widget.onShare(
+                currentBytes,
+                _showingBack ? 'back' : 'front',
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: loading
-                ? const Center(child: UiSpinner())
-                : bytes == null
-                    ? const UiEmptyState(
-                        icon: Icons.broken_image_outlined,
-                        title: 'Photo unavailable',
-                        compact: true,
-                      )
-                    : InteractiveViewer(
-                        minScale: 1.0,
-                        maxScale: 4.0,
-                        child: Image.memory(bytes!, fit: BoxFit.contain),
-                      ),
-          ),
-        ),
-        const UiGap(UiSpace.sm),
-        Row(
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
           children: [
+            if (hasBoth)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: UiSegmentedControl<bool>(
+                  const [
+                    UiSegment(false, label: 'Front Photo'),
+                    UiSegment(true, label: 'Back Photo'),
+                  ],
+                  value: _showingBack,
+                  expand: true,
+                  onChanged: (v) => setState(() => _showingBack = v),
+                ),
+              ),
             Expanded(
+              child: currentBytes == null
+                  ? const Center(
+                      child: Text(
+                        'Photo unavailable',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    )
+                  : InteractiveViewer(
+                      minScale: 1.0,
+                      maxScale: 5.0,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.memory(
+                              currentBytes,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
               child: Text(
-                '$label · pinch to zoom',
-                style: context.text.bodySmall?.copyWith(color: colors.textMuted),
+                'Pinch to zoom',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
-            if (bytes != null)
-              UiButton(
-                'Share Photo',
-                icon: Icons.share_outlined,
-                variant: UiButtonVariant.secondary,
-                size: UiSize.sm,
-                onPressed: onShare,
-              ),
           ],
         ),
-      ],
+      ),
     );
   }
 }

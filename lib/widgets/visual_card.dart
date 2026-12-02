@@ -351,38 +351,6 @@ class _PaymentCardFront extends StatelessWidget {
                         size: 16,
                         color: muted.withValues(alpha: 0.75),
                       ),
-                      if (card.hasPhotos) ...[
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: ink.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.photo_camera_outlined,
-                                size: 11,
-                                color: muted,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Photo',
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const Spacer(),
