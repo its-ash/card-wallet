@@ -34,6 +34,10 @@ class VaultCipher {
 
   static final _aes = AesGcm.with256bits();
   static final _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
+  // RFC 5869 Section 2.2: default HKDF salt is HashLen (32) zero bytes.
+  // Passing an explicit 32-byte salt also avoids Android JCA SecretKeySpec
+  // rejecting an empty HMAC key in cryptography_flutter.
+  static final _hkdfSalt = Uint8List(32);
 
   final SecretKey _key;
 
@@ -48,6 +52,7 @@ class VaultCipher {
   ) async {
     final derived = await _hkdf.deriveKey(
       secretKey: masterKey,
+      nonce: _hkdfSalt,
       info: utf8.encode(info),
     );
     final raw = await derived.extractBytes();

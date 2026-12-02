@@ -148,9 +148,10 @@ class AppController extends ChangeNotifier {
         _statusMessage = e.isCancelled ? null : e.message;
       }
       return false;
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('Card unlock failed: $e\n$st');
       _status = VaultStatus.error;
-      _statusMessage = '$e';
+      _statusMessage = 'Could not open card vault. Please try again.';
       return false;
     } finally {
       _authenticating = false;
