@@ -19,6 +19,8 @@ class VisualCard extends StatelessWidget {
     this.revealCvv = false,
     this.borderRadius = 20,
     this.compact = false,
+    this.showShadow = true,
+    this.imageCacheWidth,
   });
 
   final CardItem card;
@@ -27,6 +29,8 @@ class VisualCard extends StatelessWidget {
   final bool revealCvv;
   final double borderRadius;
   final bool compact;
+  final bool showShadow;
+  final int? imageCacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -35,23 +39,28 @@ class VisualCard extends StatelessWidget {
           card: card,
           revealNumber: revealNumber,
           borderRadius: borderRadius,
+          showShadow: showShadow,
         ),
       CardKind.pan => _PanCardFace(
           card: card,
           revealNumber: revealNumber,
           borderRadius: borderRadius,
+          showShadow: showShadow,
         ),
       CardKind.payment => showBack
           ? _PaymentCardBack(
               card: card,
               revealCvv: revealCvv,
               borderRadius: borderRadius,
+              showShadow: showShadow,
             )
           : _PaymentCardFront(
               card: card,
               revealNumber: revealNumber,
               borderRadius: borderRadius,
               compact: compact,
+              showShadow: showShadow,
+              imageCacheWidth: imageCacheWidth,
             ),
     };
 
@@ -134,6 +143,9 @@ class VisualCardThumbnail extends StatelessWidget {
     final bank = BankCatalog.bankById(card.bankId);
     final design = BankCatalog.designById(card.designId);
     if (design.hasArtwork) {
+      final decodeW = (width * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(128, 320);
       return Container(
         width: width,
         height: height,
@@ -145,7 +157,13 @@ class VisualCardThumbnail extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Image.asset(design.imageAsset!, fit: BoxFit.cover),
+        child: Image.asset(
+          design.imageAsset!,
+          fit: BoxFit.cover,
+          cacheWidth: decodeW,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+        ),
       );
     }
     return Container(
@@ -232,12 +250,16 @@ class _PaymentCardFront extends StatelessWidget {
     required this.revealNumber,
     required this.borderRadius,
     required this.compact,
+    required this.showShadow,
+    this.imageCacheWidth,
   });
 
   final CardItem card;
   final bool revealNumber;
   final double borderRadius;
   final bool compact;
+  final bool showShadow;
+  final int? imageCacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +274,8 @@ class _PaymentCardFront extends StatelessWidget {
         design: design,
         revealNumber: revealNumber,
         borderRadius: borderRadius,
+        showShadow: showShadow,
+        imageCacheWidth: imageCacheWidth,
       );
     }
 
@@ -277,13 +301,15 @@ class _PaymentCardFront extends StatelessWidget {
           color: Colors.white.withValues(alpha: design.darkText ? 0.35 : 0.16),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.38),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.38),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -470,6 +496,8 @@ class _ArtworkPaymentCardFront extends StatelessWidget {
     required this.design,
     required this.revealNumber,
     required this.borderRadius,
+    required this.showShadow,
+    this.imageCacheWidth,
   });
 
   final CardItem card;
@@ -477,6 +505,8 @@ class _ArtworkPaymentCardFront extends StatelessWidget {
   final CardDesign design;
   final bool revealNumber;
   final double borderRadius;
+  final bool showShadow;
+  final int? imageCacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +514,11 @@ class _ArtworkPaymentCardFront extends StatelessWidget {
         revealNumber ? card.formattedNumber : card.maskedNumber;
     final hasBottomMeta = numberText.isNotEmpty ||
         (revealNumber && (card.holderName.isNotEmpty || card.expiry.isNotEmpty));
+    final decodeW = imageCacheWidth ??
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(640, 1024);
 
     return Container(
       decoration: BoxDecoration(
@@ -493,13 +528,15 @@ class _ArtworkPaymentCardFront extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.18),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.44),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.44),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -509,6 +546,9 @@ class _ArtworkPaymentCardFront extends StatelessWidget {
             Image.asset(
               design.imageAsset!,
               fit: BoxFit.cover,
+              cacheWidth: decodeW,
+              gaplessPlayback: true,
+              isAntiAlias: true,
               filterQuality: FilterQuality.medium,
             ),
             // Crisp specular top border highlight for stacked cards
@@ -635,11 +675,13 @@ class _PaymentCardBack extends StatelessWidget {
     required this.card,
     required this.revealCvv,
     required this.borderRadius,
+    required this.showShadow,
   });
 
   final CardItem card;
   final bool revealCvv;
   final double borderRadius;
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
@@ -660,13 +702,15 @@ class _PaymentCardBack extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.16),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.38),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.38),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -774,11 +818,13 @@ class _AadhaarCardFace extends StatelessWidget {
     required this.card,
     required this.revealNumber,
     required this.borderRadius,
+    required this.showShadow,
   });
 
   final CardItem card;
   final bool revealNumber;
   final double borderRadius;
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
@@ -796,13 +842,15 @@ class _AadhaarCardFace extends StatelessWidget {
           color: Colors.black.withValues(alpha: 0.12),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.30),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -949,11 +997,13 @@ class _PanCardFace extends StatelessWidget {
     required this.card,
     required this.revealNumber,
     required this.borderRadius,
+    required this.showShadow,
   });
 
   final CardItem card;
   final bool revealNumber;
   final double borderRadius;
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
@@ -975,13 +1025,15 @@ class _PanCardFace extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.35),
           width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.32),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.32),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),

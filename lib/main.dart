@@ -12,6 +12,10 @@ import 'vault/card_vault.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep decoded retina card textures resident for zero-stutter 120fps scrolling.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 250
+    ..maximumSizeBytes = 160 << 20;
   final prefs = await SharedPreferences.getInstance();
   const platform = MethodChannelCardPlatform();
   final vault = CardVault(platform: platform);

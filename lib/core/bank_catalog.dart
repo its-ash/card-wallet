@@ -81,11 +81,12 @@ class BankCatalog {
       defaultDesignId: 'hdfc_millennia',
       keywords: [
         'hdfc', 'regalia', 'infinia', 'diners club black', 'moneyback',
-        'tata neu', 'swiggy', 'pixel play', 'pixel go', 'freedom',
+        'tata neu', 'neucard', 'swiggy', 'pixel play', 'pixel go', 'freedom',
+        'marriott bonvoy', '6e rewards', 'bizblack',
       ],
       binPrefixes: [
-        '437551', '409907', '412904', '434676', '485498',
-        '524178', '532702', '552260', '652150',
+        '437551', '409907', '412904', '434676', '485498', '489377',
+        '524178', '532702', '552260', '652150', '652151',
       ],
     ),
     BankInfo(
@@ -96,11 +97,12 @@ class BankCatalog {
       defaultDesignId: 'sbi_cashback',
       keywords: [
         'sbi', 'state bank', 'simplyclick', 'simplysave', 'sbi cashback',
-        'sbi elite', 'sbi prime', 'bpcl', 'octane', 'sbi pulse', 'aurum', 'yono',
+        'sbi elite', 'sbi prime', 'bpcl', 'octane', 'sbi pulse', 'aurum',
+        'yono', 'reliance sbi', 'air india sbi', 'irctc sbi',
       ],
       binPrefixes: [
-        '437748', '459150', '472642', '517636',
-        '526419', '607094', '652198', '652202',
+        '437748', '459150', '472642', '472643', '517636',
+        '526419', '607094', '652198', '652202', '652463',
       ],
     ),
     BankInfo(
@@ -111,10 +113,12 @@ class BankCatalog {
       defaultDesignId: 'icici_amazon',
       keywords: [
         'icici', 'amazon pay', 'sapphiro', 'rubyx', 'emeralde',
-        'coral', 'platinum chip', 'makemytrip icici',
+        'coral', 'platinum chip', 'makemytrip icici', 'hpcl super saver',
+        'adani one', 'times black',
       ],
       binPrefixes: [
-        '402925', '431581', '447747', '457952', '524368', '541990', '607440',
+        '402925', '431581', '437551', '447747', '457952',
+        '524368', '541990', '607440', '652168',
       ],
     ),
     BankInfo(
@@ -126,10 +130,12 @@ class BankCatalog {
       keywords: [
         'axis', 'magnus', 'atlas', 'flipkart', 'axis ace', 'airtel',
         'my zone', 'myzone', 'axis neo', 'axis reserve', 'axis select',
-        'vistara', 'burgundy',
+        'axis rewards', 'axis privilege', 'primus', 'fibe axis',
+        'axis vistara', 'burgundy', 'axis horizon',
       ],
       binPrefixes: [
-        '403018', '421623', '451457', '512652', '524148', '549752',
+        '403018', '421623', '451457', '462995', '512652',
+        '524148', '549752', '652175',
       ],
     ),
     BankInfo(
@@ -138,8 +144,12 @@ class BankCatalog {
       shortName: 'KOTAK',
       logoAsset: 'assets/logos/kotak.svg',
       defaultDesignId: 'kotak_crimson',
-      keywords: ['kotak', '811', 'mahindra', 'white reserve', 'zen signature', 'league platinum', 'mojo'],
-      binPrefixes: ['416021', '428305', '468806', '519619', '524189'],
+      keywords: [
+        'kotak', '811', 'mahindra', 'white reserve', 'zen signature',
+        'league platinum', 'royale signature', 'myntra kotak', 'ka-ching',
+        'mojo', 'solitaire',
+      ],
+      binPrefixes: ['416021', '428305', '468806', '519619', '524189', '652223'],
     ),
     BankInfo(
       id: 'idfc',
@@ -149,9 +159,10 @@ class BankCatalog {
       defaultDesignId: 'idfc_millennia',
       keywords: [
         'idfc', 'first wealth', 'first select', 'first millennia',
-        'first classic', 'first wow', 'mayura', 'ashva',
+        'first classic', 'first wow', 'mayura', 'ashva', 'swyp',
+        'first power', 'power+', 'club vistara idfc',
       ],
-      binPrefixes: ['406584', '437525', '461790', '512264'],
+      binPrefixes: ['406584', '437525', '461790', '512264', '652459'],
     ),
     BankInfo(
       id: 'indusind',
@@ -159,8 +170,11 @@ class BankCatalog {
       shortName: 'INDUSIND',
       logoAsset: 'assets/logos/indusind.svg',
       defaultDesignId: 'indusind_wine',
-      keywords: ['indusind', 'legend', 'pinnacle', 'eazydiner', 'tiger', 'aura edge'],
-      binPrefixes: ['414767', '434168', '514834', '545921'],
+      keywords: [
+        'indusind', 'legend', 'pinnacle', 'eazydiner', 'tiger',
+        'aura edge', 'indulge', 'indusind duo', 'solitaire', 'celesta',
+      ],
+      binPrefixes: ['414767', '434168', '459656', '514834', '545921'],
     ),
     BankInfo(
       id: 'amex',
@@ -170,7 +184,7 @@ class BankCatalog {
       defaultDesignId: 'amex_platinum',
       keywords: [
         'american express', 'amex', 'membership rewards', 'mrcc',
-        'smartearn', 'platinum travel', 'centurion',
+        'smartearn', 'platinum travel', 'platinum reserve', 'centurion',
       ],
       binPrefixes: ['3747', '3769', '3770', '34'],
     ),
@@ -188,9 +202,9 @@ class BankCatalog {
       name: 'YES Bank',
       shortName: 'YES BANK',
       logoAsset: 'assets/logos/yes.svg',
-      defaultDesignId: 'yes_kiwi',
-      keywords: ['yes bank', 'yes first', 'kiwi', 'marquee', 'prosperity'],
-      binPrefixes: ['401760', '462247', '519612'],
+      defaultDesignId: 'yes_royal',
+      keywords: ['yes bank', 'yes first', 'kiwi', 'marquee', 'prosperity', 'reserv', 'klick'],
+      binPrefixes: ['401760', '462247', '519612', '652242'],
     ),
     BankInfo(
       id: 'rbl',
@@ -198,7 +212,7 @@ class BankCatalog {
       shortName: 'RBL BANK',
       logoAsset: 'assets/logos/rbl.svg',
       defaultDesignId: 'rbl_indigo',
-      keywords: ['rbl', 'shoprite', 'world safari', 'insignia', 'xtra'],
+      keywords: ['rbl', 'shoprite', 'world safari', 'insignia', 'xtra', 'platinum maxima', 'rbl play'],
       binPrefixes: ['411773', '512961', '541880'],
     ),
     BankInfo(
@@ -207,8 +221,11 @@ class BankCatalog {
       shortName: 'AU BANK',
       logoAsset: 'assets/logos/au.svg',
       defaultDesignId: 'au_ixigo',
-      keywords: ['au small finance', 'au bank', 'ixigo', 'altura', 'zenith', 'vetta', 'au lit'],
-      binPrefixes: ['404850', '465726'],
+      keywords: [
+        'au small finance', 'au bank', 'ixigo', 'altura', 'zenith',
+        'vetta', 'au lit', 'swipeup', 'spont',
+      ],
+      binPrefixes: ['404850', '465726', '652451'],
     ),
     BankInfo(
       id: 'federal',
@@ -217,25 +234,29 @@ class BankCatalog {
       logoAsset: 'assets/logos/federal.svg',
       defaultDesignId: 'federal_scapia',
       keywords: ['federal bank', 'scapia', 'celesta', 'imperio', 'signet', 'fi money', 'jupiter', 'edge+'],
-      binPrefixes: ['412196', '434401', '459180'],
+      binPrefixes: ['412196', '434401', '459180', '652490'],
     ),
     BankInfo(
       id: 'bob',
       name: 'Bank of Baroda',
       shortName: 'BOBCARD',
       logoAsset: 'assets/logos/bob.svg',
-      defaultDesignId: 'bob_orange',
-      keywords: ['bank of baroda', 'bobcard', 'bob financial', 'eterna', 'premier'],
-      binPrefixes: ['421434', '512862', '606985'],
+      defaultDesignId: 'bob_eterna',
+      keywords: [
+        'bank of baroda', 'bobcard', 'bob financial', 'eterna',
+        'bob premier', 'bob easy', 'bob select', 'snapdeal bob',
+        'bob tiara', 'bob irctc', 'bob one',
+      ],
+      binPrefixes: ['421434', '512862', '606985', '652180'],
     ),
     BankInfo(
       id: 'pnb',
       name: 'Punjab National Bank',
       shortName: 'PNB',
       logoAsset: 'assets/logos/pnb.svg',
-      defaultDesignId: 'pnb_maroon',
-      keywords: ['punjab national', 'pnb'],
-      binPrefixes: ['405295', '508532', '607027'],
+      defaultDesignId: 'pnb_rupay_select',
+      keywords: ['punjab national', 'pnb', 'pnb select', 'pnb rupay'],
+      binPrefixes: ['405295', '508532', '607027', '652859'],
     ),
     BankInfo(
       id: 'canara',
@@ -251,9 +272,9 @@ class BankCatalog {
       name: 'Union Bank',
       shortName: 'UNION BANK',
       logoAsset: 'assets/logos/union.svg',
-      defaultDesignId: 'union_crimson',
-      keywords: ['union bank'],
-      binPrefixes: ['402022', '607165'],
+      defaultDesignId: 'union_rupay_select',
+      keywords: ['union bank', 'union rupay', 'union select'],
+      binPrefixes: ['402022', '607165', '652856'],
     ),
     BankInfo(
       id: 'hsbc',
@@ -261,7 +282,7 @@ class BankCatalog {
       shortName: 'HSBC',
       logoAsset: 'assets/logos/hsbc.svg',
       defaultDesignId: 'hsbc_slate',
-      keywords: ['hsbc', 'live+', 'travelone', 'premier hsbc'],
+      keywords: ['hsbc', 'live+', 'travelone', 'hsbc premier'],
       binPrefixes: ['403766', '428622', '512618'],
     ),
     BankInfo(
@@ -270,8 +291,11 @@ class BankCatalog {
       shortName: 'STD CHARTERED',
       logoAsset: 'assets/logos/sc.svg',
       defaultDesignId: 'sc_emerald',
-      keywords: ['standard chartered', 'stanchart', 'ultimate sc', 'easemytrip'],
-      binPrefixes: ['403011', '421611', '549750'],
+      keywords: [
+        'standard chartered', 'stanchart', 'sc ultimate', 'easemytrip',
+        'digismart', 'super value titanium', 'sc smart',
+      ],
+      binPrefixes: ['403011', '421611', '549750', '544438'],
     ),
     BankInfo(
       id: 'paytm',
@@ -346,7 +370,7 @@ class BankCatalog {
   ];
 
   static const List<CardDesign> designs = [
-    // HDFC Bank (10 real card faces + Classic fallback)
+    // ── HDFC Bank (15 HQ real card faces + Classic) ────────────────────────
     CardDesign(
       id: 'hdfc_regalia',
       bankId: 'hdfc',
@@ -354,8 +378,19 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_regalia.webp',
       gradient: [Color(0xFF28190E), Color(0xFFD6A848)],
       accent: Color(0xFFE5B94E),
-      keywords: ['regalia'],
+      keywords: ['regalia gold', 'regalia'],
       tierLabel: 'Regalia Gold',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'hdfc_regalia_classic',
+      bankId: 'hdfc',
+      name: 'HDFC Regalia',
+      imageAsset: 'assets/cards/hdfc_regalia_classic.webp',
+      gradient: [Color(0xFF1A140A), Color(0xFF8C6E2E)],
+      accent: Color(0xFFD4AF37),
+      keywords: ['regalia classic', 'hdfc regalia'],
+      tierLabel: 'Regalia',
       metallic: true,
     ),
     CardDesign(
@@ -365,8 +400,19 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_infinia.webp',
       gradient: [Color(0xFF0A1628), Color(0xFF1C3D6E)],
       accent: Color(0xFF93C5FD),
-      keywords: ['infinia'],
+      keywords: ['infinia', 'infinia metal'],
       tierLabel: 'Infinia',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'hdfc_dcb_metal',
+      bankId: 'hdfc',
+      name: 'Diners Club Metal',
+      imageAsset: 'assets/cards/hdfc_dcb_metal.webp',
+      gradient: [Color(0xFF111216), Color(0xFF2B2D35)],
+      accent: Color(0xFFD4D4D8),
+      keywords: ['diners club metal', 'diners club black metal', 'dcb metal'],
+      tierLabel: 'DCB Metal',
       metallic: true,
     ),
     CardDesign(
@@ -376,7 +422,7 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_dcb.webp',
       gradient: [Color(0xFF17181C), Color(0xFF343741)],
       accent: Color(0xFFE4E4E7),
-      keywords: ['diners', 'diners club black', 'dcb'],
+      keywords: ['diners club black', 'diners', 'dcb'],
       tierLabel: 'Diners Black',
       metallic: true,
     ),
@@ -407,7 +453,7 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_tataneu.webp',
       gradient: [Color(0xFF2C134F), Color(0xFF7B2CBF)],
       accent: Color(0xFFE0AAFF),
-      keywords: ['tata neu', 'neucard', 'neu infinity'],
+      keywords: ['tata neu', 'neucard', 'neu infinity', 'neu plus'],
       tierLabel: 'Tata Neu',
     ),
     CardDesign(
@@ -417,8 +463,39 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_moneyback.webp',
       gradient: [Color(0xFF0099DB), Color(0xFF005B9F)],
       accent: Color(0xFFEF4444),
-      keywords: ['moneyback', 'money back'],
+      keywords: ['moneyback+', 'moneyback plus', 'money back plus'],
       tierLabel: 'MoneyBack+',
+    ),
+    CardDesign(
+      id: 'hdfc_moneyback_classic',
+      bankId: 'hdfc',
+      name: 'HDFC MoneyBack',
+      imageAsset: 'assets/cards/hdfc_moneyback_classic.webp',
+      gradient: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+      accent: Color(0xFFBFDBFE),
+      keywords: ['moneyback', 'money back'],
+      tierLabel: 'MoneyBack',
+    ),
+    CardDesign(
+      id: 'hdfc_marriott',
+      bankId: 'hdfc',
+      name: 'Marriott Bonvoy',
+      imageAsset: 'assets/cards/hdfc_marriott.webp',
+      gradient: [Color(0xFF0D0E12), Color(0xFF23252C)],
+      accent: Color(0xFFD4AF37),
+      keywords: ['marriott', 'bonvoy'],
+      tierLabel: 'Bonvoy',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'hdfc_indigo_6e',
+      bankId: 'hdfc',
+      name: '6E Rewards IndiGo',
+      imageAsset: 'assets/cards/hdfc_indigo_6e.webp',
+      gradient: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+      accent: Color(0xFFFFFFFF),
+      keywords: ['6e rewards', 'indigo hdfc', 'ka-ching hdfc'],
+      tierLabel: '6E IndiGo',
     ),
     CardDesign(
       id: 'hdfc_pixel',
@@ -427,7 +504,7 @@ class BankCatalog {
       imageAsset: 'assets/cards/hdfc_pixel.webp',
       gradient: [Color(0xFF00B4D8), Color(0xFF0077B6)],
       accent: Color(0xFF90E0EF),
-      keywords: ['pixel'],
+      keywords: ['pixel', 'pixel play', 'pixel go'],
       tierLabel: 'Pixel',
     ),
     CardDesign(
@@ -459,7 +536,7 @@ class BankCatalog {
       tierLabel: 'Classic',
     ),
 
-    // SBI Card (7 real card faces + Classic)
+    // ── SBI Card (11 HQ real card faces + Classic) ─────────────────────────
     CardDesign(
       id: 'sbi_cashback',
       bankId: 'sbi',
@@ -475,8 +552,8 @@ class BankCatalog {
       bankId: 'sbi',
       name: 'SimplyCLICK',
       imageAsset: 'assets/cards/sbi_simplyclick.webp',
-      gradient: [Color(0xFF7F1D1D), Color(0xFF991B1B)],
-      accent: Color(0xFFFCA5A5),
+      gradient: [Color(0xFF064E3B), Color(0xFF065F46)],
+      accent: Color(0xFF6EE7B7),
       keywords: ['simplyclick', 'simply click'],
       tierLabel: 'SimplyCLICK',
     ),
@@ -497,7 +574,7 @@ class BankCatalog {
       imageAsset: 'assets/cards/sbi_elite.webp',
       gradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
       accent: Color(0xFFE4E4E7),
-      keywords: ['elite', 'aurum'],
+      keywords: ['elite', 'sbi elite'],
       tierLabel: 'ELITE',
       metallic: true,
     ),
@@ -508,8 +585,19 @@ class BankCatalog {
       imageAsset: 'assets/cards/sbi_prime.webp',
       gradient: [Color(0xFF1E293B), Color(0xFF0F172A)],
       accent: Color(0xFF38BDF8),
-      keywords: ['prime'],
+      keywords: ['sbi prime', 'prime'],
       tierLabel: 'PRIME',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'sbi_aurum',
+      bankId: 'sbi',
+      name: 'SBI AURUM',
+      imageAsset: 'assets/cards/sbi_aurum.webp',
+      gradient: [Color(0xFF141310), Color(0xFF2D2718)],
+      accent: Color(0xFFE5B94E),
+      keywords: ['aurum'],
+      tierLabel: 'AURUM',
       metallic: true,
     ),
     CardDesign(
@@ -519,8 +607,39 @@ class BankCatalog {
       imageAsset: 'assets/cards/sbi_bpcl.webp',
       gradient: [Color(0xFF0F172A), Color(0xFFB45309)],
       accent: Color(0xFFFACC15),
-      keywords: ['bpcl', 'octane'],
+      keywords: ['bpcl octane', 'octane'],
       tierLabel: 'BPCL Octane',
+    ),
+    CardDesign(
+      id: 'sbi_bpcl_classic',
+      bankId: 'sbi',
+      name: 'BPCL SBI',
+      imageAsset: 'assets/cards/sbi_bpcl_classic.webp',
+      gradient: [Color(0xFF0B0E14), Color(0xFF78350F)],
+      accent: Color(0xFFF59E0B),
+      keywords: ['bpcl'],
+      tierLabel: 'BPCL',
+    ),
+    CardDesign(
+      id: 'sbi_air_india',
+      bankId: 'sbi',
+      name: 'Air India SBI',
+      imageAsset: 'assets/cards/sbi_air_india.webp',
+      gradient: [Color(0xFF1E3A8A), Color(0xFF0F172A)],
+      accent: Color(0xFF60A5FA),
+      keywords: ['air india'],
+      tierLabel: 'Air India',
+    ),
+    CardDesign(
+      id: 'sbi_reliance_prime',
+      bankId: 'sbi',
+      name: 'Reliance SBI PRIME',
+      imageAsset: 'assets/cards/sbi_reliance_prime.webp',
+      gradient: [Color(0xFFD6D3D1), Color(0xFFA8A29E)],
+      accent: Color(0xFFD97706),
+      darkText: true,
+      keywords: ['reliance', 'reliance sbi'],
+      tierLabel: 'Reliance',
     ),
     CardDesign(
       id: 'sbi_pulse',
@@ -541,7 +660,7 @@ class BankCatalog {
       tierLabel: 'SBI Card',
     ),
 
-    // ICICI Bank (6 real card faces)
+    // ── ICICI Bank (10 HQ real card faces) ─────────────────────────────────
     CardDesign(
       id: 'icici_amazon',
       bankId: 'icici',
@@ -605,8 +724,49 @@ class BankCatalog {
       keywords: ['platinum chip', 'icici platinum'],
       tierLabel: 'Platinum',
     ),
+    CardDesign(
+      id: 'icici_makemytrip',
+      bankId: 'icici',
+      name: 'ICICI MakeMyTrip',
+      imageAsset: 'assets/cards/icici_makemytrip.webp',
+      gradient: [Color(0xFFDC2626), Color(0xFF991B1B)],
+      accent: Color(0xFFFCA5A5),
+      keywords: ['makemytrip', 'make my trip', 'mmt'],
+      tierLabel: 'MakeMyTrip',
+    ),
+    CardDesign(
+      id: 'icici_hpcl',
+      bankId: 'icici',
+      name: 'ICICI HPCL Super Saver',
+      imageAsset: 'assets/cards/icici_hpcl.webp',
+      gradient: [Color(0xFF1E3A8A), Color(0xFF0F766E)],
+      accent: Color(0xFFFACC15),
+      keywords: ['hpcl', 'super saver', 'supersaver'],
+      tierLabel: 'HPCL',
+    ),
+    CardDesign(
+      id: 'icici_adani_signature',
+      bankId: 'icici',
+      name: 'Adani One Signature',
+      imageAsset: 'assets/cards/icici_adani_signature.webp',
+      gradient: [Color(0xFF111318), Color(0xFF27272A)],
+      accent: Color(0xFFE4E4E7),
+      keywords: ['adani one signature', 'adani signature'],
+      tierLabel: 'Adani Signature',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'icici_adani_platinum',
+      bankId: 'icici',
+      name: 'Adani One Platinum',
+      imageAsset: 'assets/cards/icici_adani_platinum.webp',
+      gradient: [Color(0xFFEA580C), Color(0xFF7C3AED)],
+      accent: Color(0xFFFDBA74),
+      keywords: ['adani one', 'adani platinum'],
+      tierLabel: 'Adani Platinum',
+    ),
 
-    // Axis Bank (9 real card faces + Burgundy)
+    // ── Axis Bank (14 HQ real card faces + Burgundy) ───────────────────────
     CardDesign(
       id: 'axis_flipkart',
       bankId: 'axis',
@@ -674,8 +834,8 @@ class BankCatalog {
       bankId: 'axis',
       name: 'Axis Neo',
       imageAsset: 'assets/cards/axis_neo.webp',
-      gradient: [Color(0xFF170B12), Color(0xFF9F1239)],
-      accent: Color(0xFFFDA4AF),
+      gradient: [Color(0xFF064E3B), Color(0xFF0F766E)],
+      accent: Color(0xFF34D399),
       keywords: ['neo'],
       tierLabel: 'Neo',
     ),
@@ -701,6 +861,57 @@ class BankCatalog {
       metallic: true,
     ),
     CardDesign(
+      id: 'axis_rewards',
+      bankId: 'axis',
+      name: 'Axis Rewards',
+      imageAsset: 'assets/cards/axis_rewards.webp',
+      gradient: [Color(0xFF1A0814), Color(0xFF9D174D)],
+      accent: Color(0xFFF472B6),
+      keywords: ['rewards'],
+      tierLabel: 'Rewards',
+    ),
+    CardDesign(
+      id: 'axis_privilege',
+      bankId: 'axis',
+      name: 'Axis Privilege',
+      imageAsset: 'assets/cards/axis_privilege.webp',
+      gradient: [Color(0xFF140812), Color(0xFF881337)],
+      accent: Color(0xFFFDA4AF),
+      keywords: ['privilege'],
+      tierLabel: 'Privilege',
+    ),
+    CardDesign(
+      id: 'axis_primus',
+      bankId: 'axis',
+      name: 'Axis PRIMUS',
+      imageAsset: 'assets/cards/axis_primus.webp',
+      gradient: [Color(0xFF881337), Color(0xFFBE185D)],
+      accent: Color(0xFFFBCFE8),
+      keywords: ['primus'],
+      tierLabel: 'PRIMUS',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'axis_vistara',
+      bankId: 'axis',
+      name: 'Axis Vistara',
+      imageAsset: 'assets/cards/axis_vistara.webp',
+      gradient: [Color(0xFF0C2D57), Color(0xFF1E3A8A)],
+      accent: Color(0xFF93C5FD),
+      keywords: ['vistara'],
+      tierLabel: 'Vistara',
+    ),
+    CardDesign(
+      id: 'axis_fibe',
+      bankId: 'axis',
+      name: 'Fibe Axis',
+      imageAsset: 'assets/cards/axis_fibe.webp',
+      gradient: [Color(0xFF0A0A0D), Color(0xFF3B0764)],
+      accent: Color(0xFF34D399),
+      keywords: ['fibe'],
+      tierLabel: 'Fibe',
+    ),
+    CardDesign(
       id: 'axis_burgundy',
       bankId: 'axis',
       name: 'Axis Burgundy',
@@ -710,20 +921,50 @@ class BankCatalog {
       tierLabel: 'Axis Bank',
     ),
 
-    // Kotak Mahindra
+    // ── Kotak Mahindra Bank (4 HQ real card faces) ─────────────────────────
     CardDesign(
       id: 'kotak_crimson',
       bankId: 'kotak',
-      name: 'Kotak White Reserve',
+      name: 'Kotak League Platinum',
       imageAsset: 'assets/cards/kotak_crimson.webp',
-      gradient: [Color(0xFFE5E7EB), Color(0xFF9CA3AF)],
-      accent: Color(0xFF1F2937),
-      darkText: true,
-      keywords: ['white', 'kotak'],
-      tierLabel: 'Kotak',
+      gradient: [Color(0xFF111318), Color(0xFF27272A)],
+      accent: Color(0xFFEF4444),
+      keywords: ['league', 'league platinum'],
+      tierLabel: 'League',
+    ),
+    CardDesign(
+      id: 'kotak_royale',
+      bankId: 'kotak',
+      name: 'Kotak Royale Signature',
+      imageAsset: 'assets/cards/kotak_royale.webp',
+      gradient: [Color(0xFF1C160C), Color(0xFF45341A)],
+      accent: Color(0xFFE5B94E),
+      keywords: ['royale', 'royale signature'],
+      tierLabel: 'Royale',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'kotak_myntra',
+      bankId: 'kotak',
+      name: 'Myntra Kotak',
+      imageAsset: 'assets/cards/kotak_myntra.webp',
+      gradient: [Color(0xFFEC4899), Color(0xFFF97316)],
+      accent: Color(0xFFFDE047),
+      keywords: ['myntra'],
+      tierLabel: 'Myntra',
+    ),
+    CardDesign(
+      id: 'kotak_indigo_6e',
+      bankId: 'kotak',
+      name: 'Kotak 6E Ka-ching',
+      imageAsset: 'assets/cards/kotak_indigo_6e.webp',
+      gradient: [Color(0xFFDC2626), Color(0xFF991B1B)],
+      accent: Color(0xFFFFFFFF),
+      keywords: ['ka-ching', '6e rewards', 'indigo kotak'],
+      tierLabel: 'Ka-ching 6E',
     ),
 
-    // IDFC FIRST Bank (4 real card faces)
+    // ── IDFC FIRST Bank (9 HQ real card faces + Classic Maroon) ────────────
     CardDesign(
       id: 'idfc_millennia',
       bankId: 'idfc',
@@ -749,8 +990,8 @@ class BankCatalog {
       bankId: 'idfc',
       name: 'IDFC Wealth',
       imageAsset: 'assets/cards/idfc_wealth.webp',
-      gradient: [Color(0xFF0F2942), Color(0xFF1E3A5F)],
-      accent: Color(0xFF38BDF8),
+      gradient: [Color(0xFF111216), Color(0xFF27272A)],
+      accent: Color(0xFFE5E7EB),
       keywords: ['wealth'],
       tierLabel: 'Wealth',
       metallic: true,
@@ -767,6 +1008,56 @@ class BankCatalog {
       metallic: true,
     ),
     CardDesign(
+      id: 'idfc_classic',
+      bankId: 'idfc',
+      name: 'IDFC Classic',
+      imageAsset: 'assets/cards/idfc_classic.webp',
+      gradient: [Color(0xFF0369A1), Color(0xFF1E3A8A)],
+      accent: Color(0xFF7DD3FC),
+      keywords: ['classic'],
+      tierLabel: 'Classic',
+    ),
+    CardDesign(
+      id: 'idfc_wow',
+      bankId: 'idfc',
+      name: 'IDFC FIRST WOW!',
+      imageAsset: 'assets/cards/idfc_wow.webp',
+      gradient: [Color(0xFF7F1D1D), Color(0xFF450A0A)],
+      accent: Color(0xFFE5E7EB),
+      keywords: ['wow', 'first wow'],
+      tierLabel: 'WOW!',
+    ),
+    CardDesign(
+      id: 'idfc_power_plus',
+      bankId: 'idfc',
+      name: 'HPCL IDFC Power+',
+      imageAsset: 'assets/cards/idfc_power_plus.webp',
+      gradient: [Color(0xFF09090B), Color(0xFF1F2937)],
+      accent: Color(0xFFE5E7EB),
+      keywords: ['power+', 'power plus', 'hpcl'],
+      tierLabel: 'Power+',
+    ),
+    CardDesign(
+      id: 'idfc_swyp',
+      bankId: 'idfc',
+      name: 'IDFC FIRST SWYP',
+      imageAsset: 'assets/cards/idfc_swyp.webp',
+      gradient: [Color(0xFFF59E0B), Color(0xFF0284C7)],
+      accent: Color(0xFFFFFFFF),
+      keywords: ['swyp'],
+      tierLabel: 'SWYP',
+    ),
+    CardDesign(
+      id: 'idfc_vistara',
+      bankId: 'idfc',
+      name: 'Club Vistara IDFC',
+      imageAsset: 'assets/cards/idfc_vistara.webp',
+      gradient: [Color(0xFF0C0A14), Color(0xFF2E1065)],
+      accent: Color(0xFFE2C275),
+      keywords: ['vistara', 'club vistara'],
+      tierLabel: 'Vistara',
+    ),
+    CardDesign(
       id: 'idfc_maroon',
       bankId: 'idfc',
       name: 'IDFC FIRST',
@@ -775,20 +1066,72 @@ class BankCatalog {
       tierLabel: 'FIRST',
     ),
 
-    // IndusInd Bank
+    // ── IndusInd Bank (6 HQ real card faces) ───────────────────────────────
     CardDesign(
       id: 'indusind_wine',
       bankId: 'indusind',
-      name: 'IndusInd Bank',
+      name: 'IndusInd Legend',
       imageAsset: 'assets/cards/indusind_wine.webp',
-      gradient: [Color(0xFFD1D5DB), Color(0xFF9CA3AF)],
-      accent: Color(0xFFEA580C),
-      darkText: true,
-      keywords: ['indusind', 'legend', 'tiger'],
-      tierLabel: 'IndusInd',
+      gradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
+      accent: Color(0xFFE4E4E7),
+      keywords: ['legend'],
+      tierLabel: 'Legend',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'indusind_eazydiner',
+      bankId: 'indusind',
+      name: 'IndusInd EazyDiner',
+      imageAsset: 'assets/cards/indusind_eazydiner.webp',
+      gradient: [Color(0xFFEA580C), Color(0xFFC2410C)],
+      accent: Color(0xFFFDE047),
+      keywords: ['eazydiner', 'eazy diner'],
+      tierLabel: 'EazyDiner',
+    ),
+    CardDesign(
+      id: 'indusind_indulge',
+      bankId: 'indusind',
+      name: 'IndusInd Indulge',
+      imageAsset: 'assets/cards/indusind_indulge.webp',
+      gradient: [Color(0xFF111216), Color(0xFF2B2418)],
+      accent: Color(0xFFE5B94E),
+      keywords: ['indulge'],
+      tierLabel: 'Indulge',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'indusind_duo',
+      bankId: 'indusind',
+      name: 'IndusInd Duo',
+      imageAsset: 'assets/cards/indusind_duo.webp',
+      gradient: [Color(0xFF7F1D1D), Color(0xFF1E293B)],
+      accent: Color(0xFFFCA5A5),
+      keywords: ['duo'],
+      tierLabel: 'Duo',
+    ),
+    CardDesign(
+      id: 'indusind_solitaire',
+      bankId: 'indusind',
+      name: 'IndusInd Solitaire',
+      imageAsset: 'assets/cards/indusind_solitaire.webp',
+      gradient: [Color(0xFF9CA3AF), Color(0xFF6B7280)],
+      accent: Color(0xFFFFFFFF),
+      keywords: ['solitaire', 'pinnacle', 'celesta'],
+      tierLabel: 'Solitaire',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'indusind_platinum',
+      bankId: 'indusind',
+      name: 'IndusInd Platinum',
+      imageAsset: 'assets/cards/indusind_platinum.webp',
+      gradient: [Color(0xFF1F2937), Color(0xFF111827)],
+      accent: Color(0xFFE5E7EB),
+      keywords: ['platinum', 'aura', 'tiger'],
+      tierLabel: 'Platinum',
     ),
 
-    // American Express (3 real card faces)
+    // ── American Express (6 HQ real card faces) ────────────────────────────
     CardDesign(
       id: 'amex_platinum',
       bankId: 'amex',
@@ -797,20 +1140,55 @@ class BankCatalog {
       gradient: [Color(0xFFD6DAE0), Color(0xFF9EA6B2)],
       accent: Color(0xFF1E293B),
       darkText: true,
-      keywords: ['platinum', 'platinum travel'],
+      keywords: ['platinum travel'],
+      tierLabel: 'PLATINUM TRAVEL',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'amex_platinum_charge',
+      bankId: 'amex',
+      name: 'Amex Platinum Metal',
+      imageAsset: 'assets/cards/amex_platinum_charge.webp',
+      gradient: [Color(0xFFE2E8F0), Color(0xFF94A3B8)],
+      accent: Color(0xFF0F172A),
+      darkText: true,
+      keywords: ['platinum charge', 'platinum metal', 'platinum'],
       tierLabel: 'PLATINUM',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'amex_platinum_reserve',
+      bankId: 'amex',
+      name: 'Amex Platinum Reserve',
+      imageAsset: 'assets/cards/amex_platinum_reserve.webp',
+      gradient: [Color(0xFF475569), Color(0xFF1E293B)],
+      accent: Color(0xFFE2E8F0),
+      keywords: ['platinum reserve', 'reserve'],
+      tierLabel: 'RESERVE',
       metallic: true,
     ),
     CardDesign(
       id: 'amex_gold',
       bankId: 'amex',
-      name: 'Amex MRCC / Gold',
+      name: 'Amex Gold Charge',
       imageAsset: 'assets/cards/amex_gold.webp',
       gradient: [Color(0xFFD8B268), Color(0xFFA87C32)],
       accent: Color(0xFF291D0A),
       darkText: true,
-      keywords: ['gold', 'mrcc', 'membership rewards'],
-      tierLabel: 'REWARDS',
+      keywords: ['gold', 'gold charge'],
+      tierLabel: 'GOLD',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'amex_mrcc',
+      bankId: 'amex',
+      name: 'Amex Membership Rewards',
+      imageAsset: 'assets/cards/amex_mrcc.webp',
+      gradient: [Color(0xFFE2C98A), Color(0xFFB5944D)],
+      accent: Color(0xFF1F1707),
+      darkText: true,
+      keywords: ['membership rewards', 'mrcc'],
+      tierLabel: 'MRCC',
       metallic: true,
     ),
     CardDesign(
@@ -824,7 +1202,7 @@ class BankCatalog {
       tierLabel: 'SMARTEARN',
     ),
 
-    // OneCard
+    // ── OneCard (1 HQ real card face) ──────────────────────────────────────
     CardDesign(
       id: 'onecard_metal',
       bankId: 'onecard',
@@ -837,7 +1215,28 @@ class BankCatalog {
       metallic: true,
     ),
 
-    // YES Bank (2 real card faces)
+    // ── YES Bank (3 HQ real card faces) ────────────────────────────────────
+    CardDesign(
+      id: 'yes_royal',
+      bankId: 'yes',
+      name: 'YES Marquee',
+      imageAsset: 'assets/cards/yes_royal.webp',
+      gradient: [Color(0xFF111318), Color(0xFF27272A)],
+      accent: Color(0xFFEF4444),
+      keywords: ['marquee', 'yes first', 'reserv'],
+      tierLabel: 'Marquee',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'yes_prosperity',
+      bankId: 'yes',
+      name: 'YES Prosperity Rewards+',
+      imageAsset: 'assets/cards/yes_prosperity.webp',
+      gradient: [Color(0xFF0284C7), Color(0xFF1E3A8A)],
+      accent: Color(0xFF7DD3FC),
+      keywords: ['prosperity', 'rewards plus', 'yes rewards'],
+      tierLabel: 'Prosperity',
+    ),
     CardDesign(
       id: 'yes_kiwi',
       bankId: 'yes',
@@ -846,22 +1245,11 @@ class BankCatalog {
       gradient: [Color(0xFF84CC16), Color(0xFF4D7C0F)],
       accent: Color(0xFF0F172A),
       darkText: true,
-      keywords: ['kiwi'],
+      keywords: ['kiwi', 'klick'],
       tierLabel: 'Kiwi',
     ),
-    CardDesign(
-      id: 'yes_royal',
-      bankId: 'yes',
-      name: 'YES Marquee',
-      imageAsset: 'assets/cards/yes_royal.webp',
-      gradient: [Color(0xFF111318), Color(0xFF27272A)],
-      accent: Color(0xFFEF4444),
-      keywords: ['marquee', 'yes first'],
-      tierLabel: 'Marquee',
-      metallic: true,
-    ),
 
-    // RBL Bank (2 real card faces)
+    // ── RBL Bank (4 HQ real card faces) ────────────────────────────────────
     CardDesign(
       id: 'rbl_indigo',
       bankId: 'rbl',
@@ -882,8 +1270,28 @@ class BankCatalog {
       keywords: ['xtra', 'indianoil', 'indian oil'],
       tierLabel: 'XTRA',
     ),
+    CardDesign(
+      id: 'rbl_maxima',
+      bankId: 'rbl',
+      name: 'RBL Platinum Maxima',
+      imageAsset: 'assets/cards/rbl_maxima.webp',
+      gradient: [Color(0xFF292524), Color(0xFF78350F)],
+      accent: Color(0xFFFBBF24),
+      keywords: ['maxima', 'platinum maxima'],
+      tierLabel: 'Maxima',
+    ),
+    CardDesign(
+      id: 'rbl_shoprite',
+      bankId: 'rbl',
+      name: 'RBL ShopRite',
+      imageAsset: 'assets/cards/rbl_shoprite.webp',
+      gradient: [Color(0xFF1E3A8A), Color(0xFF4C1D95)],
+      accent: Color(0xFF93C5FD),
+      keywords: ['shoprite', 'shop rite'],
+      tierLabel: 'ShopRite',
+    ),
 
-    // AU Small Finance Bank (3 real card faces)
+    // ── AU Small Finance Bank (7 HQ real card faces — all upright!) ────────
     CardDesign(
       id: 'au_ixigo',
       bankId: 'au',
@@ -893,6 +1301,57 @@ class BankCatalog {
       accent: Color(0xFFFB923C),
       keywords: ['ixigo'],
       tierLabel: 'ixigo',
+    ),
+    CardDesign(
+      id: 'au_zenith_plus',
+      bankId: 'au',
+      name: 'AU Zenith+',
+      imageAsset: 'assets/cards/au_zenith_plus.webp',
+      gradient: [Color(0xFF0C221B), Color(0xFF1B4332)],
+      accent: Color(0xFFD4AF37),
+      keywords: ['zenith+', 'zenith plus'],
+      tierLabel: 'Zenith+',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'au_zenith',
+      bankId: 'au',
+      name: 'AU Zenith',
+      imageAsset: 'assets/cards/au_zenith.webp',
+      gradient: [Color(0xFF065F46), Color(0xFF047857)],
+      accent: Color(0xFF6EE7B7),
+      keywords: ['zenith'],
+      tierLabel: 'Zenith',
+    ),
+    CardDesign(
+      id: 'au_vetta',
+      bankId: 'au',
+      name: 'AU Vetta',
+      imageAsset: 'assets/cards/au_vetta.webp',
+      gradient: [Color(0xFF991B1B), Color(0xFFDC2626)],
+      accent: Color(0xFFFCA5A5),
+      keywords: ['vetta'],
+      tierLabel: 'Vetta',
+    ),
+    CardDesign(
+      id: 'au_purple',
+      bankId: 'au',
+      name: 'AU Altura+',
+      imageAsset: 'assets/cards/au_purple.webp',
+      gradient: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
+      accent: Color(0xFFFB923C),
+      keywords: ['altura+', 'altura plus'],
+      tierLabel: 'Altura+',
+    ),
+    CardDesign(
+      id: 'au_altura',
+      bankId: 'au',
+      name: 'AU Altura',
+      imageAsset: 'assets/cards/au_altura.webp',
+      gradient: [Color(0xFF581C87), Color(0xFFEA580C)],
+      accent: Color(0xFFFDBA74),
+      keywords: ['altura'],
+      tierLabel: 'Altura',
     ),
     CardDesign(
       id: 'au_lit',
@@ -905,25 +1364,15 @@ class BankCatalog {
       keywords: ['lit'],
       tierLabel: 'LIT',
     ),
-    CardDesign(
-      id: 'au_purple',
-      bankId: 'au',
-      name: 'AU Altura+',
-      imageAsset: 'assets/cards/au_purple.webp',
-      gradient: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
-      accent: Color(0xFFFB923C),
-      keywords: ['altura', 'zenith', 'vetta'],
-      tierLabel: 'Altura+',
-    ),
 
-    // Federal Bank / Jupiter (2 real card faces)
+    // ── Federal Bank / Jupiter (2 HQ real card faces + Cobalt) ─────────────
     CardDesign(
       id: 'federal_scapia',
       bankId: 'federal',
       name: 'Federal Scapia',
       imageAsset: 'assets/cards/federal_scapia.webp',
-      gradient: [Color(0xFF0A1412), Color(0xFF16A34A)],
-      accent: Color(0xFF4ADE80),
+      gradient: [Color(0xFFDC2626), Color(0xFF111318)],
+      accent: Color(0xFFFCA5A5),
       keywords: ['scapia'],
       tierLabel: 'Scapia',
     ),
@@ -946,7 +1395,28 @@ class BankCatalog {
       tierLabel: 'Federal',
     ),
 
-    // Bank of Baroda
+    // ── Bank of Baroda / BOBCARD (9 ultra-HQ official card faces) ──────────
+    CardDesign(
+      id: 'bob_eterna',
+      bankId: 'bob',
+      name: 'BOBCARD Eterna',
+      imageAsset: 'assets/cards/bob_eterna.webp',
+      gradient: [Color(0xFF0B253A), Color(0xFF0369A1)],
+      accent: Color(0xFF38BDF8),
+      keywords: ['eterna'],
+      tierLabel: 'Eterna',
+      metallic: true,
+    ),
+    CardDesign(
+      id: 'bob_premier',
+      bankId: 'bob',
+      name: 'BOBCARD Premier',
+      imageAsset: 'assets/cards/bob_premier.webp',
+      gradient: [Color(0xFF7F1D1D), Color(0xFF450A0A)],
+      accent: Color(0xFFFCA5A5),
+      keywords: ['premier'],
+      tierLabel: 'Premier',
+    ),
     CardDesign(
       id: 'bob_orange',
       bankId: 'bob',
@@ -954,11 +1424,72 @@ class BankCatalog {
       imageAsset: 'assets/cards/bob_orange.webp',
       gradient: [Color(0xFF18181B), Color(0xFF78350F)],
       accent: Color(0xFFF59E0B),
-      keywords: ['bobcard', 'eterna', 'premier'],
-      tierLabel: 'BOBCARD',
+      keywords: ['bobcard cashback', 'cashback'],
+      tierLabel: 'Cashback',
+    ),
+    CardDesign(
+      id: 'bob_select',
+      bankId: 'bob',
+      name: 'BOBCARD Select',
+      imageAsset: 'assets/cards/bob_select.webp',
+      gradient: [Color(0xFF18181B), Color(0xFF27272A)],
+      accent: Color(0xFFFACC15),
+      keywords: ['select'],
+      tierLabel: 'Select',
+    ),
+    CardDesign(
+      id: 'bob_easy',
+      bankId: 'bob',
+      name: 'BOBCARD Easy',
+      imageAsset: 'assets/cards/bob_easy.webp',
+      gradient: [Color(0xFF1D4ED8), Color(0xFF0284C7)],
+      accent: Color(0xFFBAE6FD),
+      keywords: ['easy'],
+      tierLabel: 'Easy',
+    ),
+    CardDesign(
+      id: 'bob_snapdeal',
+      bankId: 'bob',
+      name: 'Snapdeal BOBCARD',
+      imageAsset: 'assets/cards/bob_snapdeal.webp',
+      gradient: [Color(0xFFDC2626), Color(0xFFE11D48)],
+      accent: Color(0xFFFECDD3),
+      keywords: ['snapdeal'],
+      tierLabel: 'Snapdeal',
+    ),
+    CardDesign(
+      id: 'bob_irctc',
+      bankId: 'bob',
+      name: 'IRCTC BOBCARD',
+      imageAsset: 'assets/cards/bob_irctc.webp',
+      gradient: [Color(0xFF18181B), Color(0xFF15803D)],
+      accent: Color(0xFF86EFAC),
+      keywords: ['irctc'],
+      tierLabel: 'IRCTC',
+    ),
+    CardDesign(
+      id: 'bob_tiara',
+      bankId: 'bob',
+      name: 'BOBCARD Tiara',
+      imageAsset: 'assets/cards/bob_tiara.webp',
+      gradient: [Color(0xFF7E22CE), Color(0xFFEC4899)],
+      accent: Color(0xFFFDE047),
+      keywords: ['tiara'],
+      tierLabel: 'Tiara',
+    ),
+    CardDesign(
+      id: 'bob_one',
+      bankId: 'bob',
+      name: 'BOBCARD One',
+      imageAsset: 'assets/cards/bob_one.webp',
+      gradient: [Color(0xFF111216), Color(0xFF27272A)],
+      accent: Color(0xFFE4E4E7),
+      keywords: ['bob one', 'bobcard one'],
+      tierLabel: 'One',
+      metallic: true,
     ),
 
-    // HSBC (2 real card faces)
+    // ── HSBC (3 HQ real card faces) ────────────────────────────────────────
     CardDesign(
       id: 'hsbc_slate',
       bankId: 'hsbc',
@@ -980,8 +1511,19 @@ class BankCatalog {
       tierLabel: 'TravelOne',
       metallic: true,
     ),
+    CardDesign(
+      id: 'hsbc_premier',
+      bankId: 'hsbc',
+      name: 'HSBC Premier',
+      imageAsset: 'assets/cards/hsbc_premier.webp',
+      gradient: [Color(0xFF1E1B4B), Color(0xFF581C87)],
+      accent: Color(0xFFDB0011),
+      keywords: ['premier'],
+      tierLabel: 'Premier',
+      metallic: true,
+    ),
 
-    // Standard Chartered
+    // ── Standard Chartered (5 HQ real card faces) ──────────────────────────
     CardDesign(
       id: 'sc_emerald',
       bankId: 'sc',
@@ -989,12 +1531,64 @@ class BankCatalog {
       imageAsset: 'assets/cards/sc_emerald.webp',
       gradient: [Color(0xFF18181B), Color(0xFF064E3B)],
       accent: Color(0xFFD4AF37),
-      keywords: ['ultimate', 'smart'],
+      keywords: ['ultimate'],
       tierLabel: 'Ultimate',
       metallic: true,
     ),
+    CardDesign(
+      id: 'sc_smart',
+      bankId: 'sc',
+      name: 'SC Smart',
+      imageAsset: 'assets/cards/sc_smart.webp',
+      gradient: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+      accent: Color(0xFF0284C7),
+      darkText: true,
+      keywords: ['smart'],
+      tierLabel: 'Smart',
+    ),
+    CardDesign(
+      id: 'sc_easemytrip',
+      bankId: 'sc',
+      name: 'SC EaseMyTrip',
+      imageAsset: 'assets/cards/sc_easemytrip.webp',
+      gradient: [Color(0xFF0284C7), Color(0xFF0369A1)],
+      accent: Color(0xFFBAE6FD),
+      keywords: ['easemytrip', 'ease my trip'],
+      tierLabel: 'EaseMyTrip',
+    ),
+    CardDesign(
+      id: 'sc_digismart',
+      bankId: 'sc',
+      name: 'SC DigiSmart',
+      imageAsset: 'assets/cards/sc_digismart.webp',
+      gradient: [Color(0xFF38BDF8), Color(0xFFE2E8F0)],
+      accent: Color(0xFF0284C7),
+      darkText: true,
+      keywords: ['digismart', 'digi smart'],
+      tierLabel: 'DigiSmart',
+    ),
+    CardDesign(
+      id: 'sc_titanium',
+      bankId: 'sc',
+      name: 'SC Super Value Titanium',
+      imageAsset: 'assets/cards/sc_titanium.webp',
+      gradient: [Color(0xFF64748B), Color(0xFF334155)],
+      accent: Color(0xFFE2E8F0),
+      keywords: ['titanium', 'super value'],
+      tierLabel: 'Titanium',
+    ),
 
-    // Other Banks (vector gradient + bundled SVG logo)
+    // ── PSU Banks with Real Card Art (PNB & Union Bank) ────────────────────
+    CardDesign(
+      id: 'pnb_rupay_select',
+      bankId: 'pnb',
+      name: 'PNB RuPay Select',
+      imageAsset: 'assets/cards/pnb_rupay_select.webp',
+      gradient: [Color(0xFF831843), Color(0xFF4A0A26)],
+      accent: Color(0xFFFACC15),
+      keywords: ['pnb select', 'pnb rupay', 'select'],
+      tierLabel: 'RuPay Select',
+    ),
     CardDesign(
       id: 'pnb_maroon',
       bankId: 'pnb',
@@ -1004,12 +1598,15 @@ class BankCatalog {
       tierLabel: 'PNB',
     ),
     CardDesign(
-      id: 'canara_sky',
-      bankId: 'canara',
-      name: 'Canara Sky',
-      gradient: [Color(0xFF0284C7), Color(0xFF075985)],
-      accent: Color(0xFFFACC15),
-      tierLabel: 'Canara',
+      id: 'union_rupay_select',
+      bankId: 'union',
+      name: 'Union RuPay Select',
+      imageAsset: 'assets/cards/union_rupay_select.webp',
+      gradient: [Color(0xFFD6C7A3), Color(0xFFA69060)],
+      accent: Color(0xFFB91C1C),
+      darkText: true,
+      keywords: ['union select', 'union rupay', 'select'],
+      tierLabel: 'RuPay Select',
     ),
     CardDesign(
       id: 'union_crimson',
@@ -1018,6 +1615,16 @@ class BankCatalog {
       gradient: [Color(0xFFB91C1C), Color(0xFF1E3A8A)],
       accent: Color(0xFFFFFFFF),
       tierLabel: 'Union',
+    ),
+
+    // ── Other Banks (vector gradient + bundled SVG logo) ───────────────────
+    CardDesign(
+      id: 'canara_sky',
+      bankId: 'canara',
+      name: 'Canara Sky',
+      gradient: [Color(0xFF0284C7), Color(0xFF075985)],
+      accent: Color(0xFFFACC15),
+      tierLabel: 'Canara',
     ),
     CardDesign(
       id: 'paytm_azure',
@@ -1077,7 +1684,7 @@ class BankCatalog {
       tierLabel: 'Customized',
     ),
 
-    // Generic finishes
+    // ── Generic finishes ───────────────────────────────────────────────────
     CardDesign(
       id: 'generic_obsidian',
       bankId: 'generic',
@@ -1118,22 +1725,42 @@ class BankCatalog {
     ),
   ];
 
-  static BankInfo bankById(String id) => banks.firstWhere(
-        (b) => b.id == id,
-        orElse: () => banks.last,
-      );
+  // O(1) lookup tables built lazily once for zero-allocation scroll frames.
+  static final Map<String, BankInfo> _banksById = {
+    for (final b in banks) b.id: b,
+  };
 
-  static CardDesign designById(String id) => designs.firstWhere(
-        (d) => d.id == id,
-        orElse: () => designs.firstWhere((d) => d.id == 'generic_obsidian'),
-      );
+  static final Map<String, CardDesign> _designsById = {
+    for (final d in designs) d.id: d,
+  };
 
-  static List<CardDesign> designsForBank(String bankId) {
-    final specific = designs.where((d) => d.bankId == bankId).toList();
-    if (bankId == 'generic') return specific;
-    final generic = designs.where((d) => d.bankId == 'generic').toList();
-    return [...specific, ...generic];
-  }
+  static final Map<String, List<CardDesign>> _designsByBank = () {
+    final map = <String, List<CardDesign>>{};
+    final generic = List<CardDesign>.unmodifiable(
+      designs.where((d) => d.bankId == 'generic'),
+    );
+    for (final b in banks) {
+      if (b.id == 'generic') {
+        map[b.id] = generic;
+      } else {
+        map[b.id] = List<CardDesign>.unmodifiable([
+          ...designs.where((d) => d.bankId == b.id),
+          ...generic,
+        ]);
+      }
+    }
+    return map;
+  }();
+
+  static final BankInfo _genericBank = _banksById['generic']!;
+  static final CardDesign _genericDesign = _designsById['generic_obsidian']!;
+
+  static BankInfo bankById(String id) => _banksById[id] ?? _genericBank;
+
+  static CardDesign designById(String id) => _designsById[id] ?? _genericDesign;
+
+  static List<CardDesign> designsForBank(String bankId) =>
+      _designsByBank[bankId] ?? _designsByBank['generic']!;
 
   /// Auto-detect card network from card digits (IIN / BIN prefix).
   static CardNetwork detectNetwork(String raw) {
@@ -1144,6 +1771,8 @@ class BankCatalog {
     if (d.startsWith('508') ||
         d.startsWith('6521') ||
         d.startsWith('6522') ||
+        d.startsWith('6524') ||
+        d.startsWith('6528') ||
         d.startsWith('81') ||
         d.startsWith('82') ||
         (d.startsWith('60') && !d.startsWith('6011'))) {
@@ -1166,6 +1795,25 @@ class BankCatalog {
     }
     if (d.startsWith('65')) return CardNetwork.rupay;
     return CardNetwork.unknown;
+  }
+
+  /// Picks the design with the longest matching keyword so specific variants
+  /// (e.g. "Regalia Gold", "Zenith+", "BPCL Octane") beat shorter base names.
+  static CardDesign? _bestKeywordMatch(
+    Iterable<CardDesign> pool,
+    String lower,
+  ) {
+    CardDesign? best;
+    var bestLen = 0;
+    for (final design in pool) {
+      for (final kw in design.keywords) {
+        if (kw.length > bestLen && lower.contains(kw)) {
+          best = design;
+          bestLen = kw.length;
+        }
+      }
+    }
+    return best;
   }
 
   /// Auto-detect bank and specific official card artwork from OCR text and/or BIN digits.
@@ -1197,11 +1845,14 @@ class BankCatalog {
       }
     }
     if (matchedBank == null) {
+      var bestKwLen = 0;
       for (final bank in banks) {
         if (bank.id == 'generic') continue;
-        if (bank.keywords.any(lower.contains)) {
-          matchedBank = bank;
-          break;
+        for (final kw in bank.keywords) {
+          if (kw.length > bestKwLen && lower.contains(kw)) {
+            matchedBank = bank;
+            bestKwLen = kw.length;
+          }
         }
       }
     }
@@ -1211,37 +1862,30 @@ class BankCatalog {
 
     // 2. If bank is known, match specific card artwork inside that bank first
     if (matchedBank != null) {
-      for (final design in designs.where((d) => d.bankId == matchedBank!.id)) {
-        if (design.keywords.any(lower.contains)) {
-          return BankDetection(
-            bank: matchedBank,
-            design: design,
-            network: network,
-          );
-        }
-      }
+      final specific = _bestKeywordMatch(
+        designs.where((d) => d.bankId == matchedBank!.id),
+        lower,
+      );
       return BankDetection(
         bank: matchedBank,
-        design: designById(matchedBank.defaultDesignId),
+        design: specific ?? designById(matchedBank.defaultDesignId),
         network: network,
       );
     }
 
-    // 3. Fallback: match unique flagship card keywords globally
-    for (final design in designs) {
-      if (design.keywords.any(lower.contains)) {
-        return BankDetection(
-          bank: bankById(design.bankId),
-          design: design,
-          network: network,
-        );
-      }
+    // 3. Fallback: match unique flagship card keywords globally (longest first)
+    final globalMatch = _bestKeywordMatch(designs, lower);
+    if (globalMatch != null) {
+      return BankDetection(
+        bank: bankById(globalMatch.bankId),
+        design: globalMatch,
+        network: network,
+      );
     }
 
-    final generic = bankById('generic');
     return BankDetection(
-      bank: generic,
-      design: designById(generic.defaultDesignId),
+      bank: _genericBank,
+      design: _genericDesign,
       network: network,
     );
   }

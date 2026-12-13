@@ -39,6 +39,7 @@ class AppController extends ChangeNotifier {
   String? _statusMessage;
   BiometricAvailability _bioStatus = BiometricAvailability.available;
   List<CardItem> _cards = const [];
+  List<CardItem>? _cachedFiltered;
   final Map<String, Uint8List> _photoCache = {};
   String _searchQuery = '';
 
@@ -71,23 +72,36 @@ class AppController extends ChangeNotifier {
   }
 
   List<CardItem> get filteredCards {
-    final base = _searchQuery.trim().isEmpty
+    final cached = _cachedFiltered;
+    if (cached != null) return cached;
+    final query = _searchQuery.trim();
+    final base = query.isEmpty
         ? List<CardItem>.from(_cards)
         : _cards.where((card) {
             final bank = BankCatalog.bankById(card.bankId);
             final design = BankCatalog.designById(card.designId);
             return card.matchesQuery(
-              _searchQuery,
+              query,
               bankName: bank.name,
               designName: design.name,
             );
           }).toList();
     base.sort((a, b) {
-      final aTitle = (a.label.trim().isNotEmpty ? a.label.trim() : a.kind.displayName).toLowerCase();
-      final bTitle = (b.label.trim().isNotEmpty ? b.label.trim() : b.kind.displayName).toLowerCase();
+      final aTitle =
+          (a.label.trim().isNotEmpty ? a.label.trim() : a.kind.displayName)
+              .toLowerCase();
+      final bTitle =
+          (b.label.trim().isNotEmpty ? b.label.trim() : b.kind.displayName)
+              .toLowerCase();
       return aTitle.compareTo(bTitle);
     });
-    return base;
+    final frozen = List<CardItem>.unmodifiable(base);
+    _cachedFiltered = frozen;
+    return frozen;
+  }
+
+  void _invalidateFilterCache() {
+    _cachedFiltered = null;
   }
 
   List<CardItem> get paymentCards =>
@@ -144,6 +158,7 @@ class AppController extends ChangeNotifier {
       final loaded = await vault.loadCards();
       loaded.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
       _cards = loaded;
+      _invalidateFilterCache();
       await vault.sweepOrphanPhotos(_cards);
       _status = VaultStatus.unlocked;
       _statusMessage = null;
@@ -173,6 +188,7 @@ class AppController extends ChangeNotifier {
     _photoCache.clear();
     _cards = const [];
     _searchQuery = '';
+    _invalidateFilterCache();
     vault.close();
     _status = VaultStatus.locked;
     _statusMessage = null;
@@ -218,6 +234,7 @@ class AppController extends ChangeNotifier {
   void setSearchQuery(String query) {
     if (_searchQuery == query) return;
     _searchQuery = query;
+    _invalidateFilterCache();
     notifyListeners();
   }
 
@@ -280,6 +297,7 @@ class AppController extends ChangeNotifier {
       list.add(updated);
     }
     _cards = list;
+    _invalidateFilterCache();
     await vault.saveCards(_cards);
     notifyListeners();
     return updated;
@@ -297,6 +315,7 @@ class AppController extends ChangeNotifier {
       _photoCache.remove(target.backPhotoId);
     }
     _cards = _cards.where((c) => c.id != id).toList();
+    _invalidateFilterCache();
     await vault.saveCards(_cards);
     notifyListeners();
   }
@@ -313,6 +332,7 @@ class AppController extends ChangeNotifier {
         .map((c) => c.id == id ? c.copyWith(sortOrder: maxOrder + 1) : c)
         .toList()
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    _invalidateFilterCache();
     await vault.saveCards(_cards);
     notifyListeners();
   }
@@ -388,6 +408,7 @@ class AppController extends ChangeNotifier {
   Future<int> restoreBackupBytes(Uint8List bytes, String passphrase) async {
     final before = _cards.length;
     _cards = await vault.importBackup(bytes, passphrase, _cards);
+    _invalidateFilterCache();
     _photoCache.clear();
     notifyListeners();
     return (_cards.length - before).clamp(0, _cards.length);

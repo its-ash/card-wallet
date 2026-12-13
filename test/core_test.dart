@@ -160,9 +160,35 @@ RAMESH JANGID
       expect(idfcSel.bank.id, 'idfc');
       expect(idfcSel.design.id, 'idfc_select');
 
+      // Longest-keyword matching prefers specific variants over base names.
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'AU BANK ZENITH+').design.id,
+        'au_zenith_plus',
+      );
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'AU BANK ALTURA+').design.id,
+        'au_purple',
+      );
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'BOBCARD ETERNA').design.id,
+        'bob_eterna',
+      );
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'INDUSIND EAZYDINER').design.id,
+        'indusind_eazydiner',
+      );
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'MARRIOTT BONVOY HDFC').design.id,
+        'hdfc_marriott',
+      );
+      expect(
+        BankCatalog.detectBankAndDesign(ocrText: 'PNB RUPAY SELECT').design.id,
+        'pnb_rupay_select',
+      );
+
       // Every declared imageAsset in BankCatalog must exist on disk.
       final withArt = BankCatalog.designs.where((d) => d.hasArtwork).toList();
-      expect(withArt.length, greaterThanOrEqualTo(50));
+      expect(withArt.length, greaterThanOrEqualTo(110));
       for (final d in withArt) {
         expect(File(d.imageAsset!).existsSync(), isTrue, reason: 'Missing ${d.imageAsset}');
       }

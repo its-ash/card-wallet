@@ -590,7 +590,13 @@ class _CardFormScreenState extends State<CardFormScreen> {
                           fit: StackFit.expand,
                           children: [
                             if (d.hasArtwork)
-                              Image.asset(d.imageAsset!, fit: BoxFit.cover),
+                              Image.asset(
+                                d.imageAsset!,
+                                fit: BoxFit.cover,
+                                cacheWidth: 360,
+                                gaplessPlayback: true,
+                                filterQuality: FilterQuality.medium,
+                              ),
                             if (d.hasArtwork)
                               Positioned.fill(
                                 child: DecoratedBox(

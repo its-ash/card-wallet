@@ -29,6 +29,9 @@ class WalletCardStack extends StatelessWidget {
         final width = constraints.maxWidth;
         final cardHeight = width / kCardAspectRatio;
         final totalHeight = cardHeight + (cards.length - 1) * peekHeight;
+        final decodeW = (width * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(640, 1024);
 
         return SizedBox(
           height: totalHeight,
@@ -43,6 +46,7 @@ class WalletCardStack extends StatelessWidget {
                   right: 0,
                   child: _StackedCardSlot(
                     card: cards[i],
+                    imageCacheWidth: decodeW,
                     onTap: () => onTapCard(cards[i]),
                     onLongPress: onLongPressCard == null
                         ? null
@@ -60,11 +64,13 @@ class WalletCardStack extends StatelessWidget {
 class _StackedCardSlot extends StatefulWidget {
   const _StackedCardSlot({
     required this.card,
+    required this.imageCacheWidth,
     required this.onTap,
     this.onLongPress,
   });
 
   final CardItem card;
+  final int imageCacheWidth;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
@@ -87,15 +93,18 @@ class _StackedCardSlotState extends State<_StackedCardSlot> {
         scale: _pressed ? 0.985 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
-        child: Hero(
-          tag: 'card-hero-${widget.card.id}',
-          flightShuttleBuilder: (context, anim, dir, from, to) =>
-              Material(color: Colors.transparent, child: to.widget),
-          child: Material(
-            color: Colors.transparent,
-            child: VisualCard(
-              card: widget.card,
-              revealNumber: false,
+        child: RepaintBoundary(
+          child: Hero(
+            tag: 'card-hero-${widget.card.id}',
+            flightShuttleBuilder: (context, anim, dir, from, to) =>
+                Material(color: Colors.transparent, child: to.widget),
+            child: Material(
+              color: Colors.transparent,
+              child: VisualCard(
+                card: widget.card,
+                revealNumber: false,
+                imageCacheWidth: widget.imageCacheWidth,
+              ),
             ),
           ),
         ),

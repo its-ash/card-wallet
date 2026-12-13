@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -10,10 +11,11 @@ import 'visual_card.dart';
 
 /// Cylindrical 3D vertical Rolodex / Cover Flow wheel with an A–Z index rail.
 ///
-/// The highlighted card stays locked at the vertical center while 3–4 cards
-/// roll smoothly along a true `sin(θ)/cos(θ)` cylinder above and below, filling
-/// the full available screen height edge-to-edge. Loops seamlessly when 5+ cards
-/// exist so the drum is always full on both top and bottom.
+/// Optimized for locked 60/120fps scrolling:
+/// - Each card face is built once and cached inside a [RepaintBoundary] GPU layer.
+/// - Zero per-card [Opacity] `saveLayer` allocations (smooth static edge vignettes).
+/// - Zero full-deck `setState` on page change or rail scrub ([ValueNotifier]s).
+/// - Pre-decodes wallet artwork at exact display pixel width via [precacheImage].
 class CoverFlowCardDeck extends StatefulWidget {
   const CoverFlowCardDeck({
     super.key,
@@ -35,55 +37,52 @@ class CoverFlowCardDeck extends StatefulWidget {
 class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
   static const int _loopBaseCycles = 4000;
   static const double _stepAngle = 0.34; // ~19.5° per card -> 4 cards per half
-  static const double _maxVisibleDelta = 4.4;
+  static const double _maxVisibleDelta = 4.35;
+  static const BorderRadius _cardRadius = BorderRadius.all(Radius.circular(20));
+  static final RegExp _upperAlpha = RegExp(r'[A-Z]');
+
+  static const BoxDecoration _idleDecoration = BoxDecoration();
+
+  static final BoxDecoration _focusedDecoration = BoxDecoration(
+    borderRadius: _cardRadius,
+    border: Border.all(
+      color: Colors.white.withValues(alpha: 0.26),
+      width: 1.0,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.68),
+        blurRadius: 24,
+        spreadRadius: 2,
+        offset: const Offset(0, 12),
+      ),
+    ],
+  );
 
   late PageController _pageController;
-  int _rawPage = 0;
-  String? _scrubbingLetter;
+  late ValueNotifier<int> _rawPageNotifier;
+  final ValueNotifier<String?> _scrubbingLetterNotifier = ValueNotifier(null);
+  final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier(false);
+  late Listenable _deckListenable;
+  late Listenable _railListenable;
+
+  Map<String, int> _letterIndex = const {};
+  List<String> _letters = const [];
+  List<Widget> _cardFaceCache = const [];
+  int _cachedDecodeWidth = 0;
+  bool _precachedOnce = false;
 
   bool get _canLoop => widget.cards.length >= 5;
 
-  int get _activeIndex {
+  int _cardIndexFor(int raw) {
     final n = widget.cards.length;
     if (n == 0) return 0;
-    return ((_rawPage % n) + n) % n;
+    return ((raw % n) + n) % n;
   }
 
   int _initialRawPage(int count, int cardIndex) {
     if (count >= 5) return _loopBaseCycles * count + cardIndex;
     return cardIndex.clamp(0, math.max(0, count - 1));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _rawPage = _initialRawPage(widget.cards.length, 0);
-    _pageController = PageController(
-      initialPage: _rawPage,
-      viewportFraction: 0.20,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant CoverFlowCardDeck oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.cards.length != widget.cards.length) {
-      final n = widget.cards.length;
-      final preserved = n == 0 ? 0 : _activeIndex.clamp(0, n - 1);
-      final nextRaw = _initialRawPage(n, preserved);
-      _rawPage = nextRaw;
-      _pageController.dispose();
-      _pageController = PageController(
-        initialPage: nextRaw,
-        viewportFraction: 0.20,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   static String _letterFor(CardItem card) {
@@ -92,84 +91,168 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
         : card.kind.displayName;
     if (title.isEmpty) return '#';
     final ch = title[0].toUpperCase();
-    return RegExp(r'[A-Z]').hasMatch(ch) ? ch : '#';
+    return _upperAlpha.hasMatch(ch) ? ch : '#';
   }
 
-  Map<String, int> _buildLetterIndex() {
+  void _rebuildLetterIndex() {
     final map = <String, int>{};
     for (var i = 0; i < widget.cards.length; i++) {
       map.putIfAbsent(_letterFor(widget.cards[i]), () => i);
     }
-    return map;
+    _letterIndex = map;
+    _letters = map.keys.toList(growable: false);
+  }
+
+  void _rebuildCardFaceCache(int decodeWidth) {
+    _cachedDecodeWidth = decodeWidth;
+    _cardFaceCache = List<Widget>.generate(
+      widget.cards.length,
+      (i) {
+        final card = widget.cards[i];
+        return RepaintBoundary(
+          key: ValueKey('face_${card.id}_${card.designId}_${card.updatedAt.millisecondsSinceEpoch}'),
+          child: VisualCard(
+            card: card,
+            revealNumber: false,
+            showShadow: false,
+            imageCacheWidth: decodeWidth,
+          ),
+        );
+      },
+      growable: false,
+    );
+  }
+
+  void _precacheWalletArtwork(int decodeWidth) {
+    if (!mounted) return;
+    final seenAssets = <String>{};
+    for (final card in widget.cards) {
+      if (!card.isPayment) continue;
+      final asset = BankCatalog.designById(card.designId).imageAsset;
+      if (asset == null || !seenAssets.add(asset)) continue;
+      final provider = ResizeImage(AssetImage(asset), width: decodeWidth);
+      unawaited(precacheImage(provider, context).catchError((_) {}));
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final initialRaw = _initialRawPage(widget.cards.length, 0);
+    _rawPageNotifier = ValueNotifier<int>(initialRaw);
+    _pageController = PageController(
+      initialPage: initialRaw,
+      viewportFraction: 0.20,
+    );
+    _deckListenable = Listenable.merge([_pageController, _isScrollingNotifier]);
+    _railListenable = Listenable.merge([
+      _rawPageNotifier,
+      _scrubbingLetterNotifier,
+    ]);
+    _rebuildLetterIndex();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final approxCardW = (size.width - 48).clamp(220.0, 420.0);
+    final decodeW = (approxCardW * dpr).round().clamp(640, 1024);
+    if (_cardFaceCache.length != widget.cards.length ||
+        (_cachedDecodeWidth - decodeW).abs() > 64) {
+      _rebuildCardFaceCache(decodeW);
+    }
+    if (!_precachedOnce) {
+      _precachedOnce = true;
+      _precacheWalletArtwork(decodeW);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CoverFlowCardDeck oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.cards, widget.cards)) {
+      _rebuildLetterIndex();
+      final decodeW = _cachedDecodeWidth > 0 ? _cachedDecodeWidth : 960;
+      _rebuildCardFaceCache(decodeW);
+      _precacheWalletArtwork(decodeW);
+    }
+    if (oldWidget.cards.length != widget.cards.length) {
+      final n = widget.cards.length;
+      final preserved =
+          n == 0 ? 0 : _cardIndexFor(_rawPageNotifier.value).clamp(0, n - 1);
+      final nextRaw = _initialRawPage(n, preserved);
+      _rawPageNotifier.value = nextRaw;
+      _pageController.dispose();
+      _pageController = PageController(
+        initialPage: nextRaw,
+        viewportFraction: 0.20,
+      );
+      _deckListenable = Listenable.merge([_pageController, _isScrollingNotifier]);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _rawPageNotifier.dispose();
+    _scrubbingLetterNotifier.dispose();
+    _isScrollingNotifier.dispose();
+    super.dispose();
   }
 
   double _currentPage() {
     if (_pageController.hasClients && _pageController.position.haveDimensions) {
-      return _pageController.page ?? _rawPage.toDouble();
+      return _pageController.page ?? _rawPageNotifier.value.toDouble();
     }
-    return _rawPage.toDouble();
+    return _rawPageNotifier.value.toDouble();
   }
 
   double _cylinderRadius(double deckH, double cardH) {
-    // Stretch top and bottom rolled cards cleanly to ~14dp of the viewport edges.
     final edgeMargin = math.max(12.0, cardH * 0.10);
     return math.max(cardH * 0.9, (deckH / 2) - edgeMargin);
   }
 
   /// True circular cylinder projection around vertical center (`deckH / 2`).
-  ({double cy, double scale, double angleX, double shade, double opacity})
-      _cylinderTransform(double delta, double deckH, double cardH) {
+  ({double cy, double scale, double angleX, double shade}) _cylinderTransform(
+    double delta,
+    double deckH,
+    double cardH,
+  ) {
     final theta = (delta * _stepAngle).clamp(-math.pi * 0.495, math.pi * 0.495);
-    final depth = math.cos(theta).clamp(0.0, 1.0); // 1 at center -> 0 at horizon
+    final depth = math.cos(theta).clamp(0.0, 1.0);
     final radius = _cylinderRadius(deckH, cardH);
 
     final cy = (deckH / 2) + radius * math.sin(theta);
     final scale = 0.70 + 0.30 * math.pow(depth, 0.75);
-    // Physically authentic 3D cylinder pitch: outer edges recede away from viewer.
     final angleX = theta * 0.84;
-    // Ambient cylinder shadow darkening cards as they roll away from center light.
-    final shade = (1.0 - depth) * 0.48;
+    final shade = (1.0 - depth) * 0.50;
 
-    final absD = delta.abs();
-    final double opacity;
-    if (absD <= 3.6) {
-      opacity = 1.0;
-    } else if (absD <= _maxVisibleDelta) {
-      opacity = ((_maxVisibleDelta - absD) / (_maxVisibleDelta - 3.6))
-          .clamp(0.0, 1.0);
-    } else {
-      opacity = 0.0;
-    }
-
-    return (
-      cy: cy,
-      scale: scale,
-      angleX: angleX,
-      shade: shade,
-      opacity: opacity,
-    );
+    return (cy: cy, scale: scale, angleX: angleX, shade: shade);
   }
 
   int _targetRawPageForCard(int targetCardIndex) {
     final n = widget.cards.length;
     if (!_canLoop || n == 0) return targetCardIndex;
-    final currentIdx = _activeIndex;
+    final currentRaw = _rawPageNotifier.value;
+    final currentIdx = _cardIndexFor(currentRaw);
     var diff = (targetCardIndex - currentIdx) % n;
     if (diff > n / 2) diff -= n;
     if (diff < -n / 2) diff += n;
-    return _rawPage + diff;
+    return currentRaw + diff;
   }
 
   void _jumpToLetter(int targetCardIndex, {required bool animate}) {
     if (!_pageController.hasClients) return;
     final targetRaw = _targetRawPageForCard(targetCardIndex);
-    if (targetRaw != _rawPage) {
+    if (targetRaw != _rawPageNotifier.value) {
       HapticFeedback.selectionClick();
     }
     if (animate) {
       _pageController.animateToPage(
         targetRaw,
-        duration: const Duration(milliseconds: 360),
+        duration: const Duration(milliseconds: 340),
         curve: Curves.easeOutCubic,
       );
     } else {
@@ -192,10 +275,10 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
     final minSlot = _canLoop ? base - 4 : math.max(0, base - 4);
     final maxSlot = _canLoop ? base + 4 : math.min(n - 1, base + 4);
 
-    // Hit-test front-to-back so the centered popped-up card always wins first.
     final slots = <int>[for (var s = minSlot; s <= maxSlot; s++) s]
       ..sort((a, b) => (a - page).abs().compareTo((b - page).abs()));
 
+    final activeRaw = _rawPageNotifier.value;
     for (final slot in slots) {
       final delta = slot - page;
       if (delta.abs() > _maxVisibleDelta) continue;
@@ -209,13 +292,12 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
         t.cy + math.max(halfH, 16),
       );
       if (rect.contains(localPos)) {
-        if (slot == _rawPage) {
-          final cardIdx = ((slot % n) + n) % n;
-          widget.onTapCard(widget.cards[cardIdx]);
+        if (slot == activeRaw) {
+          widget.onTapCard(widget.cards[_cardIndexFor(slot)]);
         } else {
           _pageController.animateToPage(
             slot,
-            duration: const Duration(milliseconds: 340),
+            duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
           );
         }
@@ -229,16 +311,11 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
     final n = widget.cards.length;
     if (n == 0) return const SizedBox.shrink();
 
-    final activeIdx = _activeIndex;
-    final active = widget.cards[activeIdx];
-    final activeLetter = _letterFor(active);
-    final letterIndex = _buildLetterIndex();
-    final letters = letterIndex.keys.toList();
-    final showRail = n > 1 && letters.isNotEmpty;
-
     final colors = context.colors;
     final text = context.text;
-    final bank = BankCatalog.bankById(active.bankId);
+    final isDark = context.isDark;
+    final edgeBg = isDark ? const Color(0xFF000000) : colors.background;
+    final showRail = n > 1 && _letters.isNotEmpty;
 
     return Column(
       children: [
@@ -257,115 +334,197 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
                       (deckH * 0.42).clamp(135.0, 255.0),
                     );
                     final cardW = cardH * kCardAspectRatio;
+                    final dpr = MediaQuery.devicePixelRatioOf(context);
+                    final decodeW = (cardW * dpr).round().clamp(640, 1024);
+                    if (_cardFaceCache.length != n ||
+                        (_cachedDecodeWidth - decodeW).abs() > 64) {
+                      _rebuildCardFaceCache(decodeW);
+                    }
 
                     return ClipRect(
                       child: Stack(
                         children: [
-                          // Visual Z-sorted cylindrical cards (center card always dead-center on top)
+                          // Z-sorted GPU-cached cylindrical cards
                           Positioned.fill(
                             child: IgnorePointer(
-                              child: AnimatedBuilder(
-                                animation: _pageController,
-                                builder: (context, _) {
-                                  final page = _currentPage();
-                                  final base = page.round();
-                                  final minSlot = _canLoop
-                                      ? base - 4
-                                      : math.max(0, base - 4);
-                                  final maxSlot = _canLoop
-                                      ? base + 4
-                                      : math.min(n - 1, base + 4);
+                              child: RepaintBoundary(
+                                child: AnimatedBuilder(
+                                  animation: _deckListenable,
+                                  builder: (context, _) {
+                                    final page = _currentPage();
+                                    final base = page.round();
+                                    final minSlot = _canLoop
+                                        ? base - 4
+                                        : math.max(0, base - 4);
+                                    final maxSlot = _canLoop
+                                        ? base + 4
+                                        : math.min(n - 1, base + 4);
 
-                                  final slots = <int>[
-                                    for (var s = minSlot; s <= maxSlot; s++)
-                                      if ((s - page).abs() <= _maxVisibleDelta)
-                                        s,
-                                  ];
-                                  // Furthest cards paint first; center card paints LAST on top.
-                                  slots.sort((a, b) => (b - page)
-                                      .abs()
-                                      .compareTo((a - page).abs()));
+                                    final slots = <int>[
+                                      for (var s = minSlot; s <= maxSlot; s++)
+                                        if ((s - page).abs() <=
+                                            _maxVisibleDelta)
+                                          s,
+                                    ];
+                                    // Furthest cards paint first; center card paints LAST on top.
+                                    slots.sort((a, b) => (b - page)
+                                        .abs()
+                                        .compareTo((a - page).abs()));
 
-                                  return Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      for (final slot in slots)
-                                        _buildCylinderCard(
-                                          slot: slot,
-                                          page: page,
-                                          deckW: deckW,
-                                          deckH: deckH,
-                                          cardW: cardW,
-                                          cardH: cardH,
-                                        ),
+                                    final settled =
+                                        !_isScrollingNotifier.value;
+                                    final activeRaw = _rawPageNotifier.value;
+
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        for (final slot in slots)
+                                          _buildCylinderCard(
+                                            slot: slot,
+                                            page: page,
+                                            deckW: deckW,
+                                            deckH: deckH,
+                                            cardW: cardW,
+                                            cardH: cardH,
+                                            attachHero:
+                                                settled && slot == activeRaw,
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Zero-cost top & bottom edge vignette (replaces per-card Opacity saveLayers!)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: 36,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      edgeBg,
+                                      edgeBg.withValues(alpha: 0),
                                     ],
-                                  );
-                                },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: 36,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.bottomCenter,
+                                    end: Alignment.topCenter,
+                                    colors: [
+                                      edgeBg,
+                                      edgeBg.withValues(alpha: 0),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
 
                           // Native vertical PageView gesture surface (smooth momentum + snap)
                           Positioned.fill(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onTapUp: (details) => _handleTap(
-                                details.localPosition,
-                                deckW,
-                                deckH,
-                                cardW,
-                                cardH,
-                                _currentPage(),
-                              ),
-                              onLongPress: widget.onLongPressCard == null
-                                  ? null
-                                  : () => widget.onLongPressCard!(active),
-                              child: PageView.builder(
-                                controller: _pageController,
-                                scrollDirection: Axis.vertical,
-                                physics: const BouncingScrollPhysics(),
-                                itemCount: _canLoop ? null : n,
-                                onPageChanged: (raw) {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _rawPage = raw);
-                                },
-                                itemBuilder: (_, _) => const SizedBox.expand(),
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: (n) {
+                                if (n is ScrollStartNotification) {
+                                  if (!_isScrollingNotifier.value) {
+                                    _isScrollingNotifier.value = true;
+                                  }
+                                } else if (n is ScrollEndNotification) {
+                                  if (_isScrollingNotifier.value) {
+                                    _isScrollingNotifier.value = false;
+                                  }
+                                }
+                                return false;
+                              },
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onTapUp: (details) => _handleTap(
+                                  details.localPosition,
+                                  deckW,
+                                  deckH,
+                                  cardW,
+                                  cardH,
+                                  _currentPage(),
+                                ),
+                                onLongPress: widget.onLongPressCard == null
+                                    ? null
+                                    : () => widget.onLongPressCard!(
+                                          widget.cards[
+                                              _cardIndexFor(_rawPageNotifier.value)],
+                                        ),
+                                child: PageView.builder(
+                                  controller: _pageController,
+                                  scrollDirection: Axis.vertical,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: _canLoop ? null : n,
+                                  onPageChanged: (raw) {
+                                    HapticFeedback.selectionClick();
+                                    _rawPageNotifier.value = raw;
+                                  },
+                                  itemBuilder: (_, _) =>
+                                      const SizedBox.expand(),
+                                ),
                               ),
                             ),
                           ),
 
                           // Floating letter indicator while scrubbing the right A–Z rail
-                          if (_scrubbingLetter != null)
-                            Positioned(
-                              right: 12,
-                              top: (deckH - 58) / 2,
-                              child: IgnorePointer(
-                                child: Container(
-                                  width: 58,
-                                  height: 58,
-                                  decoration: BoxDecoration(
-                                    color: colors.text,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.4),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    _scrubbingLetter!,
-                                    style: text.headlineSmall?.copyWith(
-                                      color: colors.background,
-                                      fontWeight: FontWeight.w800,
+                          Positioned(
+                            right: 12,
+                            top: (deckH - 58) / 2,
+                            child: IgnorePointer(
+                              child: ValueListenableBuilder<String?>(
+                                valueListenable: _scrubbingLetterNotifier,
+                                builder: (context, scrubbingLetter, _) {
+                                  if (scrubbingLetter == null) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Container(
+                                    width: 58,
+                                    height: 58,
+                                    decoration: BoxDecoration(
+                                      color: colors.text,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.4),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      scrubbingLetter,
+                                      style: text.headlineSmall?.copyWith(
+                                        color: colors.background,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
+                          ),
                         ],
                       ),
                     );
@@ -373,25 +532,31 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
                 ),
               ),
 
-              // Right-side A–Z Alphabet Rail
+              // Right-side A–Z Alphabet Rail (rebuilds only active pill on page change)
               if (showRail)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: _AlphabetRail(
-                    letters: letters,
-                    activeLetter: _scrubbingLetter ?? activeLetter,
-                    onTapLetter: (letter) {
-                      final idx = letterIndex[letter];
-                      if (idx != null) _jumpToLetter(idx, animate: true);
-                    },
-                    onScrubLetter: (letter) {
-                      if (letter == null) {
-                        setState(() => _scrubbingLetter = null);
-                        return;
-                      }
-                      setState(() => _scrubbingLetter = letter);
-                      final idx = letterIndex[letter];
-                      if (idx != null) _jumpToLetter(idx, animate: false);
+                  child: AnimatedBuilder(
+                    animation: _railListenable,
+                    builder: (context, _) {
+                      final active =
+                          widget.cards[_cardIndexFor(_rawPageNotifier.value)];
+                      final currentLetter =
+                          _scrubbingLetterNotifier.value ?? _letterFor(active);
+                      return _AlphabetRail(
+                        letters: _letters,
+                        activeLetter: currentLetter,
+                        onTapLetter: (letter) {
+                          final idx = _letterIndex[letter];
+                          if (idx != null) _jumpToLetter(idx, animate: true);
+                        },
+                        onScrubLetter: (letter) {
+                          _scrubbingLetterNotifier.value = letter;
+                          if (letter == null) return;
+                          final idx = _letterIndex[letter];
+                          if (idx != null) _jumpToLetter(idx, animate: false);
+                        },
+                      );
                     },
                   ),
                 ),
@@ -399,79 +564,89 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
           ),
         ),
 
-        // Compact focused card quick-copy bar pinned cleanly at bottom
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: colors.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => widget.onTapCard(active),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+        // Compact focused card quick-copy bar (updates via ValueListenableBuilder only)
+        ValueListenableBuilder<int>(
+          valueListenable: _rawPageNotifier,
+          builder: (context, rawPage, _) {
+            final activeIdx = _cardIndexFor(rawPage);
+            final active = widget.cards[activeIdx];
+            final bank = BankCatalog.bankById(active.bankId);
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.onTapCard(active),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Flexible(
-                              child: Text(
-                                active.label.isNotEmpty
-                                    ? active.label
-                                    : active.kind.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall?.copyWith(
-                                  color: colors.text,
-                                  fontWeight: FontWeight.w700,
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    active.label.isNotEmpty
+                                        ? active.label
+                                        : active.kind.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.titleSmall?.copyWith(
+                                      color: colors.text,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${activeIdx + 1}/$n',
+                                  style: text.labelSmall?.copyWith(
+                                    color: colors.textSubtle,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(height: 2),
                             Text(
-                              '${activeIdx + 1}/$n',
-                              style: text.labelSmall?.copyWith(
-                                color: colors.textSubtle,
+                              active.isPayment
+                                  ? '${bank.name}  •  ${active.maskedNumber}'
+                                  : '${active.kind.displayName}  •  ${active.maskedNumber}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: colors.textMuted,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          active.isPayment
-                              ? '${bank.name}  •  ${active.maskedNumber}'
-                              : '${active.kind.displayName}  •  ${active.maskedNumber}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    if (widget.onQuickCopy != null &&
+                        active.copyableNumber.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      UiButton(
+                        'Copy',
+                        icon: Icons.copy_rounded,
+                        variant: UiButtonVariant.secondary,
+                        size: UiSize.sm,
+                        onPressed: () => widget.onQuickCopy!(active),
+                      ),
+                    ],
+                  ],
                 ),
-                if (widget.onQuickCopy != null &&
-                    active.copyableNumber.isNotEmpty) ...[
-                  const SizedBox(width: 10),
-                  UiButton(
-                    'Copy',
-                    icon: Icons.copy_rounded,
-                    variant: UiButtonVariant.secondary,
-                    size: UiSize.sm,
-                    onPressed: () => widget.onQuickCopy!(active),
-                  ),
-                ],
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -484,9 +659,9 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
     required double deckH,
     required double cardW,
     required double cardH,
+    required bool attachHero,
   }) {
-    final n = widget.cards.length;
-    final cardIdx = ((slot % n) + n) % n;
+    final cardIdx = _cardIndexFor(slot);
     final card = widget.cards[cardIdx];
     final delta = slot - page;
     final absDelta = delta.abs();
@@ -498,26 +673,28 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
       ..rotateX(t.angleX)
       ..scaleByDouble(t.scale, t.scale, 1.0, 1.0);
 
-    Widget cardView = VisualCard(
-      card: card,
-      revealNumber: false,
+    // Reuse cached RepaintBoundary face -> zero VisualCard rebuilds per frame!
+    // Keep tree shape 100% static across all deltas so RepaintBoundary never remounts mid-scroll.
+    Widget cardBody = DecoratedBox(
+      decoration: isFocused ? _focusedDecoration : _idleDecoration,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _cardFaceCache[cardIdx],
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: _cardRadius,
+              color: t.shade > 0.012
+                  ? Colors.black.withValues(alpha: t.shade)
+                  : Colors.transparent,
+            ),
+          ),
+        ],
+      ),
     );
 
-    if (t.shade > 0.01) {
-      cardView = ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            cardView,
-            ColoredBox(color: Colors.black.withValues(alpha: t.shade)),
-          ],
-        ),
-      );
-    }
-
-    if (isFocused) {
-      cardView = Hero(
+    if (attachHero) {
+      cardBody = Hero(
         tag: 'card-hero-${card.id}',
         flightShuttleBuilder: (context, anim, dir, from, to) => Material(
           color: Colors.transparent,
@@ -525,42 +702,21 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
         ),
         child: Material(
           color: Colors.transparent,
-          child: cardView,
+          child: cardBody,
         ),
       );
     }
 
     return Positioned(
+      key: ValueKey('slot_$slot'),
       left: (deckW - cardW) / 2,
       top: t.cy - cardH / 2,
       width: cardW,
       height: cardH,
-      child: Opacity(
-        opacity: t.opacity,
-        child: Transform(
-          alignment: Alignment.center,
-          transform: matrix,
-          child: Container(
-            decoration: isFocused
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.24),
-                      width: 1.0,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.72),
-                        blurRadius: 32,
-                        spreadRadius: 3,
-                        offset: const Offset(0, 14),
-                      ),
-                    ],
-                  )
-                : null,
-            child: cardView,
-          ),
-        ),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: matrix,
+        child: cardBody,
       ),
     );
   }
@@ -628,8 +784,7 @@ class _AlphabetRail extends StatelessWidget {
                         width: 28,
                         height: actualItemH,
                         child: Center(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 140),
+                          child: Container(
                             width: 20,
                             height: 20,
                             decoration: BoxDecoration(
