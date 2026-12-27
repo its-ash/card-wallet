@@ -53,7 +53,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Card'), findsOneWidget);
+    expect(find.text('Wallet'), findsOneWidget);
     expect(find.text('Your offline card vault'), findsOneWidget);
     ctrl.dispose();
   });
@@ -174,7 +174,7 @@ void main() {
 
     await tester.pumpWidget(
       UiApp(
-        title: 'Card',
+        title: 'Wallet',
         home: SettingsScreen(controller: ctrl),
       ),
     );

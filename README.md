@@ -1,8 +1,8 @@
-# Card
+# Wallet
 
 Offline encrypted wallet for credit cards, Aadhaar, and PAN with camera scan and bank designs.
 
-**[Website](https://card.itsash.in)** · **[Download APK](https://github.com/its-ash/card/releases/latest/download/card.apk)** · Get it in **[Ash Store](https://store.itsash.in)**
+**[Website](https://wallet.itsash.in)** · **[Download APK](https://github.com/its-ash/wallet/releases/latest/download/wallet.apk)** · Get it in **[Ash Store](https://store.itsash.in)**
 
 ## Features
 
@@ -15,8 +15,8 @@ Offline encrypted wallet for credit cards, Aadhaar, and PAN with camera scan and
 
 ## Install
 
-- **Ash Store**: install [Ash Store](https://store.itsash.in) once, then install and update Card from it.
-- **APK**: download the [latest APK](https://github.com/its-ash/card/releases/latest/download/card.apk) on your phone and open it. Allow your browser to install unknown apps if Android asks.
+- **Ash Store**: install [Ash Store](https://store.itsash.in) once, then install and update Wallet from it.
+- **APK**: download the [latest APK](https://github.com/its-ash/wallet/releases/latest/download/wallet.apk) on your phone and open it. Allow your browser to install unknown apps if Android asks.
 
 Requires Android 8.0+.
 
@@ -35,7 +35,7 @@ make deploy   # bump version, build, tag, push, GitHub release (see store.mk)
 
 `make deploy` follows the Ash Store kit (`store.mk`, `store.json`): it bumps the
 version in `pubspec.yaml`, builds, commits, tags `vX.Y.Z`, pushes, and publishes
-a GitHub release with `card.apk`. Ash Store and the website pick up the new
+a GitHub release with `wallet.apk`. Ash Store and the website pick up the new
 version from that release.
 
 ## Project layout

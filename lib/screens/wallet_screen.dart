@@ -259,7 +259,7 @@ class _WalletScreenState extends State<WalletScreen> {
         children: [
           Expanded(
             child: Text(
-              'Card',
+              'Wallet',
               style: text.displaySmall?.copyWith(
                 color: colors.text,
                 fontWeight: FontWeight.w700,
