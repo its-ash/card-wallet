@@ -14,11 +14,13 @@ class ScannerScreen extends StatefulWidget {
     super.key,
     this.initialKind = CardKind.payment,
     this.isBackSide = false,
+    this.lockSide = false,
     this.title,
   });
 
   final CardKind initialKind;
   final bool isBackSide;
+  final bool lockSide;
   final String? title;
 
   @override
@@ -29,6 +31,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   final _ocr = OcrService();
   CameraController? _camera;
   late CardKind _kind;
+  late bool _isBackSide;
   bool _initializing = true;
   bool _capturing = false;
   bool _flashOn = false;
@@ -38,6 +41,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   void initState() {
     super.initState();
     _kind = widget.initialKind;
+    _isBackSide = widget.isBackSide;
     unawaited(_initCamera());
   }
 
@@ -107,7 +111,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       final scan = await _ocr.processImageFile(
         file.path,
         hintKind: _kind,
-        isBackSide: widget.isBackSide,
+        isBackSide: _isBackSide,
         cropToCardRatio: true,
       );
       if (!mounted) return;
@@ -132,7 +136,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       final scan = await _ocr.processImageFile(
         picked.path,
         hintKind: _kind,
-        isBackSide: widget.isBackSide,
+        isBackSide: _isBackSide,
         cropToCardRatio: true,
         fromCameraGuide: false,
       );
@@ -160,9 +164,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
   Widget build(BuildContext context) {
     final cam = _camera;
     final label = widget.title ??
-        (widget.isBackSide
-            ? 'Scan Back of Card'
-            : 'Align ${_kind.displayName} in Frame');
+        (_isBackSide
+            ? 'Scan Back Side (Number / CVV)'
+            : 'Align ${_kind.displayName} Front in Frame');
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -207,7 +211,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
               ),
             ),
 
-          // Card cutout frame overlay
           if (cam != null && cam.value.isInitialized)
             IgnorePointer(
               child: CustomPaint(
@@ -215,7 +218,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
               ),
             ),
 
-          // Top bar
           SafeArea(
             child: Column(
               children: [
@@ -237,7 +239,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 16,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -253,7 +255,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     ],
                   ),
                 ),
-                if (!widget.isBackSide)
+                if (!widget.lockSide) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Container(
@@ -299,15 +301,67 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  // Front vs Back side selector so cards with numbers on the back scan directly!
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.58),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (back, textLabel) in const [
+                            (false, 'Number on Front'),
+                            (true, 'Number on Back'),
+                          ])
+                            GestureDetector(
+                              onTap: () => setState(() => _isBackSide = back),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _isBackSide == back
+                                      ? Colors.white.withValues(alpha: 0.92)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  textLabel,
+                                  style: TextStyle(
+                                    color: _isBackSide == back
+                                        ? Colors.black
+                                        : Colors.white70,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const Spacer(),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Text(
-                    widget.isBackSide
-                        ? 'Captures back photo & CVV offline on this device'
-                        : 'Reads card number & bank design automatically offline',
+                    _isBackSide
+                        ? 'Auto-enhances brightness/contrast & reads number + CVV from back'
+                        : 'Auto-enhances brightness/contrast & reads card details offline',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
+                      color: Colors.white.withValues(alpha: 0.80),
                       fontSize: 12.5,
                     ),
                   ),

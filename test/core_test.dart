@@ -119,6 +119,41 @@ ASHVINI JANGID   VISA
       expect(cropped.width / cropped.height, closeTo(1.586, 0.14));
     });
 
+    test('Parses back-side numberless-front card with stacked 4x4 number, CVV, expiry, and helpline noise', () {
+      const backSideNumberCard = '''
+CUSTOMER CARE 1800 102 4455
+HDFC BANK  SWIGGY
+4532   AUTHORIZED SIGNATURE
+0151   CVV 847
+1283   VALID THRU 09/29
+0366   ASHVINI JANGID
+MASTERCARD
+''';
+      final res = CardOcrParser.parse(backSideNumberCard, isBackSide: true);
+      expect(res.kind, CardKind.payment);
+      expect(res.number, '4532015112830366');
+      expect(res.expiry, '09/29');
+      expect(res.cvv, '847');
+      expect(res.holderName, 'Ashvini Jangid');
+      expect(res.bankId, 'hdfc');
+    });
+
+    test('enhanceCardImage boosts brightness and contrast on dim card captures', () {
+      final dim = img.Image(width: 240, height: 150);
+      img.fill(dim, color: img.ColorRgb8(48, 52, 58));
+      // Simulated low-contrast printed digits band
+      img.fillRect(dim, x1: 30, y1: 60, x2: 210, y2: 92, color: img.ColorRgb8(108, 112, 118));
+
+      final enhanced = OcrService.enhanceCardImage(dim);
+      final beforeBg = dim.getPixel(20, 20).r.toDouble();
+      final beforeFg = dim.getPixel(120, 75).r.toDouble();
+      final afterBg = enhanced.getPixel(20, 20).r.toDouble();
+      final afterFg = enhanced.getPixel(120, 75).r.toDouble();
+
+      expect(afterFg, greaterThan(beforeFg + 25));
+      expect(afterFg - afterBg, greaterThan((beforeFg - beforeBg) * 1.25));
+    });
+
     test('Parses Aadhaar card and skips 16-digit VID', () {
       const sample = '''
 GOVERNMENT OF INDIA

@@ -1,6 +1,16 @@
 import 'bank_catalog.dart';
 import 'card_model.dart';
 
+enum CardNumberSource {
+  front,
+  back;
+
+  String get label => switch (this) {
+        CardNumberSource.front => 'Front Side',
+        CardNumberSource.back => 'Back Side',
+      };
+}
+
 class CardScanResult {
   const CardScanResult({
     required this.kind,
@@ -77,6 +87,7 @@ class CardOcrParser {
     'REGALIA', 'INFINIA', 'MILLENNIA', 'CORAL', 'SAPPHIRO', 'RUBYX', 'MAGNUS',
     'SIMPLYCLICK', 'SIMPLYSAVE', 'ACE', 'AIRTEL', 'CHIP', 'CONTACTLESS',
     'ELECTRONIC', 'USE', 'ONLY', 'MEMBER', 'SINCE', 'MONTH', 'YEAR', 'AUTHORIZED',
+    'CUSTOMER', 'CARE', 'HELPLINE', 'TOLL', 'FREE', 'NOT', 'TRANSFERABLE',
   };
 
   static bool luhnValid(String input) {
@@ -150,7 +161,14 @@ class CardOcrParser {
   static CardScanResult _parsePayment(String raw, {required bool isBackSide}) {
     final number = _extractCardNumber(raw);
     final expiry = _extractExpiry(raw);
-    final cvv = isBackSide ? _extractCvv(raw, excludeNumber: number) : '';
+    // Modern number-on-back cards print number, expiry, and CVV together on the back.
+    final hasExplicitCvvLabel = RegExp(
+      r'\b(?:CVV|CVC|CID|SECURITY\s*CODE)\b',
+      caseSensitive: false,
+    ).hasMatch(raw);
+    final cvv = (isBackSide || hasExplicitCvvLabel)
+        ? _extractCvv(raw, excludeNumber: number, allowStandalone: isBackSide)
+        : '';
     final holder = _extractCardholderName(raw);
     final lower = raw.toLowerCase();
     final subType = lower.contains('debit')
@@ -244,13 +262,28 @@ class CardOcrParser {
     return buf.toString();
   }
 
+  static bool _isHelplineNumber(String digits) =>
+      digits.startsWith('1800') ||
+      digits.startsWith('1860') ||
+      digits.startsWith('911800');
+
   static String _extractCardNumber(String raw) {
-    final lines = raw.split(RegExp(r'[\r\n]+'));
+    // Strip obvious customer-care toll-free patterns on the back of cards
+    // (e.g. "1800 102 4455", "1860-267-6161", "+91 22 61606161") before grouping.
+    final scrubbed = raw.replaceAll(
+      RegExp(r'\b18[06]0[\s\-]?\d{2,4}[\s\-]?\d{3,5}\b'),
+      ' ',
+    );
+
+    final lines = scrubbed.split(RegExp(r'[\r\n]+'));
     final candidates = <String>[];
 
-    // 1. Line-by-line 13-19 digit groups: normalize OCR digit confusions ONLY inside
-    // tokens that already look numeric so words like "SBI CARD" do not turn into digits.
+    // 1. Line-by-line 13-19 digit groups.
     for (final line in lines) {
+      final lower = line.toLowerCase();
+      if (lower.contains('toll') || lower.contains('helpline') || lower.contains('call')) {
+        continue;
+      }
       final tokenNormalized = line.replaceAllMapped(
         RegExp(r'[0-9OQoDIl|ZzSsGB]{3,}'),
         (m) {
@@ -261,31 +294,43 @@ class CardOcrParser {
       );
       for (final m in RegExp(r'(?:\d[\s\-]*){13,19}').allMatches(tokenNormalized)) {
         final d = CardItem.digitsOnly(m.group(0)!);
-        if (d.length >= 13 && d.length <= 19) candidates.add(d);
+        if (d.length >= 13 && d.length <= 19 && !_isHelplineNumber(d)) {
+          candidates.add(d);
+        }
       }
     }
 
-    // 2. Reassemble split horizontal or vertical digit groups (e.g. 4-4-4-4, 4-6-5 Amex,
-    // 8-8, or 4-4-8 when ML Kit splits a horizontal embossed credit card across blocks).
+    // 2. Reassemble split horizontal or back-side stacked digit groups (4-4-4-4,
+    // 4-6-5 Amex, 8-8), skipping slash-separated expiry dates like 08/29 and CVV labels.
+    final withoutDatesAndCvv = scrubbed
+        .replaceAll(RegExp(r'\b\d{2}\s*[/\-.]\s*\d{2,4}\b'), ' ')
+        .replaceAll(
+          RegExp(r'(?:CVV|CVC|CID|SECURITY\s*CODE)[\s:.\-]*\d{3,4}\b', caseSensitive: false),
+          ' ',
+        );
+
     final groups = <String>[];
-    for (final tok in raw.split(RegExp(r'[\s,:;|/]+'))) {
+    final fourDigitGroups = <String>[];
+    for (final tok in withoutDatesAndCvv.split(RegExp(r'[\s,:;|/]+'))) {
       final cleaned = tok.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
       if (cleaned.length < 3 || cleaned.length > 8) continue;
       final realDigits = RegExp(r'\d').allMatches(cleaned).length;
       if (realDigits < 3 || realDigits * 3 < cleaned.length * 2) continue;
       final norm = _normalizeOcrDigits(cleaned);
-      if (RegExp(r'^\d{3,8}$').hasMatch(norm)) {
+      if (RegExp(r'^\d{3,8}$').hasMatch(norm) && !_isHelplineNumber(norm)) {
         groups.add(norm);
+        if (norm.length == 4) {
+          fourDigitGroups.add(norm);
+        }
       }
     }
 
     for (var i = 0; i < groups.length; i++) {
       final buf = StringBuffer();
       for (var j = i; j < groups.length && j < i + 4; j++) {
-        // Avoid merging a 2-digit/4-digit expiry year after we already reached 15-16 digits.
         buf.write(groups[j]);
         final s = buf.toString();
-        if (s.length == 15 || s.length == 16) {
+        if ((s.length == 15 || s.length == 16) && !_isHelplineNumber(s)) {
           candidates.add(s);
         } else if (s.length > 16) {
           break;
@@ -293,14 +338,23 @@ class CardOcrParser {
       }
     }
 
-    // Prefer Luhn-valid 16-digit (Visa/MC/RuPay) or 15-digit (Amex) matches first.
+    // 3. Dedicated 4x4 back-side vertical grid reassembly: when a 3-digit CVV sits
+    // between stacked 4-digit rows on the back of a card, pure 4-digit groups still
+    // join cleanly into the 16-digit PAN.
+    for (var i = 0; i + 3 < fourDigitGroups.length; i++) {
+      final joined =
+          '${fourDigitGroups[i]}${fourDigitGroups[i + 1]}${fourDigitGroups[i + 2]}${fourDigitGroups[i + 3]}';
+      if (!_isHelplineNumber(joined)) {
+        candidates.add(joined);
+      }
+    }
+
     for (final c in candidates) {
       if ((c.length == 16 || c.length == 15) && luhnValid(c)) return c;
     }
     for (final c in candidates) {
       if (luhnValid(c)) return c;
     }
-    // Fall back to first plausible 16-digit or 15-digit Amex candidate.
     for (final c in candidates) {
       if (c.length == 16 || (c.length == 15 && (c.startsWith('34') || c.startsWith('37')))) {
         return c;
@@ -325,7 +379,6 @@ class CardOcrParser {
       matches.add((year * 100 + month, '${month.toString().padLeft(2, '0')}/$yearStr'));
     }
 
-    // Normalize digit confusions only around slash/date/expiry patterns.
     for (final m in RegExp(r'([0-9OQoDIl|]{2})\s*[/\-.]\s*([0-9OQoDIl|ZzSsGB]{2,4})').allMatches(raw)) {
       final mm = _normalizeOcrDigits(m.group(1)!);
       final yy = _normalizeOcrDigits(m.group(2)!);
@@ -334,7 +387,6 @@ class CardOcrParser {
       }
     }
 
-    // Handle embossed horizontal cards where '/' is faint or misread as space or '1' near VALID/THRU/EXP.
     for (final m in RegExp(
       r'(?:VALID|THRU|EXP(?:IRES|IRY)?|GOOD)\D{0,14}(0[1-9]|1[0-2])[\s1/.\-]?(2\d|3\d|4\d)\b',
       caseSensitive: false,
@@ -343,21 +395,41 @@ class CardOcrParser {
     }
 
     if (matches.isEmpty) return '';
-    // If both VALID FROM and VALID THRU exist, the later date is expiry.
     matches.sort((a, b) => a.$1.compareTo(b.$1));
     return matches.last.$2;
   }
 
-  static String _extractCvv(String raw, {String excludeNumber = ''}) {
+  static String _extractCvv(
+    String raw, {
+    String excludeNumber = '',
+    bool allowStandalone = true,
+  }) {
     final labelMatch = RegExp(
-      r'(?:CVV|CVC|CID|SECURITY\s*CODE)[\s:.\-]*([0-9]{3,4})\b',
+      r'(?:CVV|CVC|CID|SECURITY\s*CODE)[\s:.\-]*([0-9OQoDIl|ZzSsGB]{3,4})\b',
       caseSensitive: false,
     ).firstMatch(raw);
-    if (labelMatch != null) return labelMatch.group(1)!;
-    // Standalone 3-digit token near end of back-side scan
+    if (labelMatch != null) {
+      final norm = _normalizeOcrDigits(labelMatch.group(1)!);
+      if (RegExp(r'^\d{3,4}$').hasMatch(norm)) return norm;
+    }
+    if (!allowStandalone) return '';
+
+    final excludedChunks = <String>{};
+    if (excludeNumber.length >= 12) {
+      for (var i = 0; i + 4 <= excludeNumber.length; i += 4) {
+        excludedChunks.add(excludeNumber.substring(i, i + 4));
+      }
+      excludedChunks.add(excludeNumber.substring(excludeNumber.length - 3));
+    }
+
+    final isAmex = excludeNumber.length == 15 &&
+        (excludeNumber.startsWith('34') || excludeNumber.startsWith('37'));
+
+    // Prefer standalone 3-digit token (or 4-digit for Amex) on signature strip / back lines
     for (final line in raw.split(RegExp(r'[\r\n]+')).reversed) {
       final t = line.trim();
-      if (RegExp(r'^\d{3,4}$').hasMatch(t) && !excludeNumber.endsWith(t)) {
+      final pattern = isAmex ? RegExp(r'^\d{3,4}$') : RegExp(r'^\d{3}$');
+      if (pattern.hasMatch(t) && !excludedChunks.contains(t)) {
         return t;
       }
     }
@@ -371,11 +443,15 @@ class CardOcrParser {
         .where((l) => l.isNotEmpty)
         .toList();
     String best = '';
-    for (final line in lines.reversed) {
+    for (final rawLine in lines.reversed) {
+      // Allow a leading or trailing 4-digit stacked card block on the same horizontal row
+      // (common on back-side stacked cards: "0366   ASHVINI JANGID"), while still rejecting
+      // general numeric/date/phone lines.
+      final line = rawLine
+          .replaceFirst(RegExp(r'^\d{4}\s+'), '')
+          .replaceFirst(RegExp(r'\s+\d{4}$'), '');
       if (RegExp(r'\d').hasMatch(line)) continue;
       final cleaned = line.replaceAll(RegExp(r'[^A-Za-z\s.]'), ' ').trim();
-      // Strip trailing/leading network or card-tier words that often sit on the same
-      // horizontal bottom row as the cardholder name on landscape credit cards (e.g. "ASHVINI JANGID VISA").
       final rawWords = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
       while (rawWords.isNotEmpty && _cardNoiseWords.contains(rawWords.last.replaceAll('.', '').toUpperCase())) {
         rawWords.removeLast();
@@ -401,7 +477,6 @@ class CardOcrParser {
     final lines = raw.split(RegExp(r'[\r\n]+'));
     final candidates = <String>[];
     for (final line in lines) {
-      // Skip 16-digit Virtual ID (VID) lines
       if (line.toLowerCase().contains('vid')) continue;
       final norm = _normalizeOcrDigits(line);
       final digitsInLine = CardItem.digitsOnly(norm);
@@ -421,7 +496,6 @@ class CardOcrParser {
     final upper = raw.toUpperCase();
     final direct = _panStrict.firstMatch(upper);
     if (direct != null) return direct.group(0)!;
-    // Try fixing common OCR confusions in 10-char tokens (LLLLLDDDDL)
     for (final token in upper.split(RegExp(r'[\s,.:;\-/]+'))) {
       if (token.length != 10) continue;
       final fixed = _fixPanToken(token);
@@ -550,7 +624,6 @@ class CardOcrParser {
     if (stop.any(lower.contains)) return false;
     final cleaned = line.replaceAll(RegExp(r'[^A-Za-z\s.]'), '').trim();
     if (cleaned.length < 3 || cleaned.length > 36) return false;
-    // Ensure line is predominantly Latin alphabetic characters
     final alphaRatio = cleaned.replaceAll(' ', '').length / line.replaceAll(' ', '').length;
     return alphaRatio >= 0.85;
   }

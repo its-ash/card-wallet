@@ -43,6 +43,7 @@ class _CardFormScreenState extends State<CardFormScreen> {
 
   late CardKind _kind;
   PaymentSubType _subType = PaymentSubType.credit;
+  CardNumberSource _numberSource = CardNumberSource.front;
   String _bankId = 'generic';
   String _designId = 'generic_obsidian';
   CardNetwork _network = CardNetwork.unknown;
@@ -52,11 +53,14 @@ class _CardFormScreenState extends State<CardFormScreen> {
 
   Uint8List? _frontPhoto;
   Uint8List? _backPhoto;
+  Uint8List? _frontRawPhoto;
+  Uint8List? _backRawPhoto;
   bool _frontPhotoDirty = false;
   bool _backPhotoDirty = false;
   bool _removeFront = false;
   bool _removeBack = false;
   bool _saving = false;
+  bool _rescanning = false;
 
   bool get _isEditing => widget.editingCard != null;
 
@@ -88,12 +92,22 @@ class _CardFormScreenState extends State<CardFormScreen> {
       _kind = p.kind;
       _subType = p.subType;
       _bankId = p.bankId;
-      _designId = kCapturedPhotoDesignId;
       _network = p.network;
       _gender = p.gender;
-      _frontPhoto = scan.photoBytes;
-      _frontPhotoDirty = true;
-      _manualDesignChoice = true;
+      if (scan.isBackSide) {
+        _numberSource = CardNumberSource.back;
+        _backPhoto = scan.photoBytes;
+        _backRawPhoto = scan.photoBytes;
+        _backPhotoDirty = true;
+        _designId = p.designId;
+      } else {
+        _numberSource = p.number.isEmpty ? CardNumberSource.back : CardNumberSource.front;
+        _frontPhoto = scan.photoBytes;
+        _frontRawPhoto = scan.photoBytes;
+        _frontPhotoDirty = true;
+        _designId = kCapturedPhotoDesignId;
+        _manualDesignChoice = true;
+      }
       _numberCtrl.text = _formatInputForKind(p.number, _kind, _network);
       _expiryCtrl.text = p.expiry;
       _cvvCtrl.text = p.cvv;
@@ -122,7 +136,9 @@ class _CardFormScreenState extends State<CardFormScreen> {
     if (!mounted) return;
     setState(() {
       _frontPhoto = front;
+      _frontRawPhoto = front;
       _backPhoto = back;
+      _backRawPhoto = back;
     });
   }
 
@@ -145,6 +161,243 @@ class _CardFormScreenState extends State<CardFormScreen> {
         }
       }
     });
+  }
+
+  void _applyParsedFields(
+    CardScanResult p, {
+    required bool fromBackSide,
+    required bool overwriteNumberFromSelectedSide,
+  }) {
+    final shouldWriteNumber = p.number.isNotEmpty &&
+        (_numberCtrl.text.trim().isEmpty || overwriteNumberFromSelectedSide);
+    if (shouldWriteNumber) {
+      _numberCtrl.text = _formatInputForKind(p.number, _kind, p.network);
+    }
+    if (p.expiry.isNotEmpty &&
+        (_expiryCtrl.text.trim().isEmpty || overwriteNumberFromSelectedSide)) {
+      _expiryCtrl.text = p.expiry;
+    }
+    if (p.cvv.isNotEmpty && (_cvvCtrl.text.trim().isEmpty || fromBackSide)) {
+      _cvvCtrl.text = p.cvv;
+    }
+    if (p.holderName.isNotEmpty && _holderCtrl.text.trim().isEmpty) {
+      _holderCtrl.text = p.holderName;
+    }
+    if (p.fatherName.isNotEmpty && _fatherCtrl.text.trim().isEmpty) {
+      _fatherCtrl.text = p.fatherName;
+    }
+    if (p.dob.isNotEmpty && _dobCtrl.text.trim().isEmpty) {
+      _dobCtrl.text = p.dob;
+    }
+    if (p.gender.isNotEmpty && _gender.isEmpty) {
+      _gender = p.gender;
+    }
+    if (_kind == CardKind.payment &&
+        !_manualBankChoice &&
+        p.bankId != 'generic') {
+      _bankId = p.bankId;
+      _network = p.network;
+      if (!_manualDesignChoice && _frontPhoto == null) {
+        _designId = p.designId;
+      }
+      if (_labelCtrl.text.trim().isEmpty && p.suggestedLabel.isNotEmpty) {
+        _labelCtrl.text = p.suggestedLabel;
+      }
+    }
+  }
+
+  Future<void> _selectNumberSource(CardNumberSource source) async {
+    setState(() => _numberSource = source);
+    final targetBytes = source == CardNumberSource.back ? _backPhoto : _frontPhoto;
+    if (targetBytes == null) {
+      await _capturePhoto(
+        backSide: source == CardNumberSource.back,
+        forNumberExtraction: true,
+      );
+      return;
+    }
+    await _rescanPhotoForDetails(
+      targetBytes,
+      isBackSide: source == CardNumberSource.back,
+    );
+  }
+
+  Future<void> _rescanPhotoForDetails(
+    Uint8List photoBytes, {
+    required bool isBackSide,
+  }) async {
+    if (_rescanning) return;
+    setState(() => _rescanning = true);
+    final ocr = OcrService();
+    try {
+      final scan = await ocr.processImageBytes(
+        photoBytes,
+        hintKind: _kind,
+        isBackSide: isBackSide,
+        cropToCardRatio: false,
+        fromCameraGuide: false,
+        autoLevels: false,
+      );
+      if (!mounted) return;
+      setState(() {
+        _applyParsedFields(
+          scan.parsed,
+          fromBackSide: isBackSide,
+          overwriteNumberFromSelectedSide: true,
+        );
+      });
+      if (scan.parsed.number.isNotEmpty) {
+        context.showToast(
+          'Picked number from ${isBackSide ? "back" : "front"} photo',
+          status: UiStatus.success,
+        );
+      } else if (isBackSide && scan.parsed.cvv.isNotEmpty) {
+        context.showToast('Picked CVV from back photo', status: UiStatus.info);
+      } else {
+        context.showToast(
+          'No card number detected on ${isBackSide ? "back" : "front"} photo. Try adjusting brightness/contrast.',
+          status: UiStatus.warning,
+        );
+      }
+    } finally {
+      await ocr.dispose();
+      if (mounted) setState(() => _rescanning = false);
+    }
+  }
+
+  Future<void> _capturePhoto({
+    required bool backSide,
+    bool forNumberExtraction = false,
+  }) async {
+    final choice = await UiActionSheet.show<String>(
+      context,
+      title: backSide ? 'Add Back Photo' : 'Add Front Photo',
+      actions: [
+        UiSheetAction(
+          'Take Photo with Camera',
+          value: 'camera',
+          icon: Icons.camera_alt_outlined,
+          subtitle: backSide
+              ? 'Auto-enhances image & reads card number + CVV from back'
+              : 'Auto-enhances image & reads card face details',
+        ),
+        const UiSheetAction(
+          'Pick from Gallery',
+          value: 'gallery',
+          icon: Icons.photo_library_outlined,
+          subtitle: 'Crops card edges & boosts brightness/contrast',
+        ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+
+    CapturedCardScan? scan;
+    if (choice == 'camera') {
+      scan = await widget.controller.suppressLock(
+        () => Navigator.of(context).push<CapturedCardScan>(
+          MaterialPageRoute(
+            builder: (_) => ScannerScreen(
+              initialKind: _kind,
+              isBackSide: backSide,
+              lockSide: true,
+              title: backSide ? 'Scan Back Side' : 'Scan Front Side',
+            ),
+          ),
+        ),
+      );
+    } else {
+      final ocr = OcrService();
+      try {
+        final picked = await widget.controller.suppressLock(
+          () => ImagePicker().pickImage(source: ImageSource.gallery),
+        );
+        if (picked != null) {
+          scan = await ocr.processImageFile(
+            picked.path,
+            hintKind: _kind,
+            isBackSide: backSide,
+            cropToCardRatio: true,
+            fromCameraGuide: false,
+          );
+        }
+      } finally {
+        await ocr.dispose();
+      }
+    }
+
+    if (!mounted || scan == null) return;
+    final captured = scan;
+    setState(() {
+      if (backSide) {
+        _backPhoto = captured.photoBytes;
+        _backRawPhoto = captured.photoBytes;
+        _backPhotoDirty = true;
+        _removeBack = false;
+        if (forNumberExtraction || _numberCtrl.text.trim().isEmpty) {
+          _numberSource = CardNumberSource.back;
+        }
+        _applyParsedFields(
+          captured.parsed,
+          fromBackSide: true,
+          overwriteNumberFromSelectedSide:
+              forNumberExtraction || _numberSource == CardNumberSource.back,
+        );
+      } else {
+        _frontPhoto = captured.photoBytes;
+        _frontRawPhoto = captured.photoBytes;
+        _frontPhotoDirty = true;
+        _removeFront = false;
+        _designId = kCapturedPhotoDesignId;
+        _manualDesignChoice = true;
+        if (forNumberExtraction && captured.parsed.number.isNotEmpty) {
+          _numberSource = CardNumberSource.front;
+        }
+        _applyParsedFields(
+          captured.parsed,
+          fromBackSide: false,
+          overwriteNumberFromSelectedSide:
+              forNumberExtraction || _numberSource == CardNumberSource.front,
+        );
+      }
+    });
+  }
+
+  Future<void> _openPhotoTuneSheet({required bool backSide}) async {
+    final base = backSide ? (_backRawPhoto ?? _backPhoto) : (_frontRawPhoto ?? _frontPhoto);
+    if (base == null) return;
+
+    final tuned = await showModalBottomSheet<_TunedPhotoResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.colors.surfaceRaised,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _PhotoBrightnessContrastSheet(
+        title: backSide ? 'Enhance Back Photo' : 'Enhance Front Photo',
+        baseBytes: base,
+      ),
+    );
+    if (!mounted || tuned == null) return;
+
+    setState(() {
+      if (backSide) {
+        _backPhoto = tuned.bytes;
+        _backPhotoDirty = true;
+        _removeBack = false;
+      } else {
+        _frontPhoto = tuned.bytes;
+        _frontPhotoDirty = true;
+        _removeFront = false;
+      }
+    });
+
+    if (tuned.rescanNumber) {
+      setState(() {
+        _numberSource = backSide ? CardNumberSource.back : CardNumberSource.front;
+      });
+      await _rescanPhotoForDetails(tuned.bytes, isBackSide: backSide);
+    }
   }
 
   CardItem _previewCard() {
@@ -188,100 +441,6 @@ class _CardFormScreenState extends State<CardFormScreen> {
     final bank = BankCatalog.bankById(_bankId);
     if (bank.id != 'generic') return '${bank.name} ${_subType.displayName}';
     return '${_network.displayName} ${_subType.displayName}';
-  }
-
-  Future<void> _capturePhoto({required bool backSide}) async {
-    final choice = await UiActionSheet.show<String>(
-      context,
-      title: backSide ? 'Add Back Photo' : 'Add Front Photo',
-      actions: [
-        UiSheetAction(
-          'Take Photo with Camera',
-          value: 'camera',
-          icon: Icons.camera_alt_outlined,
-          subtitle: backSide ? 'Also reads CVV automatically' : 'Reads card number automatically',
-        ),
-        const UiSheetAction(
-          'Pick from Gallery',
-          value: 'gallery',
-          icon: Icons.photo_library_outlined,
-        ),
-      ],
-    );
-    if (!mounted || choice == null) return;
-
-    CapturedCardScan? scan;
-    if (choice == 'camera') {
-      scan = await widget.controller.suppressLock(
-        () => Navigator.of(context).push<CapturedCardScan>(
-          MaterialPageRoute(
-            builder: (_) => ScannerScreen(
-              initialKind: _kind,
-              isBackSide: backSide,
-              title: backSide ? 'Scan Back Side' : 'Scan Front Side',
-            ),
-          ),
-        ),
-      );
-    } else {
-      final ocr = OcrService();
-      try {
-        final picked = await widget.controller.suppressLock(
-          () => ImagePicker().pickImage(source: ImageSource.gallery),
-        );
-        if (picked != null) {
-          scan = await ocr.processImageFile(
-            picked.path,
-            hintKind: _kind,
-            isBackSide: backSide,
-            cropToCardRatio: true,
-            fromCameraGuide: false,
-          );
-        }
-      } finally {
-        await ocr.dispose();
-      }
-    }
-
-    if (!mounted || scan == null) return;
-    setState(() {
-      if (backSide) {
-        _backPhoto = scan!.photoBytes;
-        _backPhotoDirty = true;
-        _removeBack = false;
-        if (_cvvCtrl.text.trim().isEmpty && scan.parsed.cvv.isNotEmpty) {
-          _cvvCtrl.text = scan.parsed.cvv;
-        }
-      } else {
-        _frontPhoto = scan!.photoBytes;
-        _frontPhotoDirty = true;
-        _removeFront = false;
-        _designId = kCapturedPhotoDesignId;
-        _manualDesignChoice = true;
-        final p = scan.parsed;
-        if (_numberCtrl.text.trim().isEmpty && p.number.isNotEmpty) {
-          _numberCtrl.text = _formatInputForKind(p.number, _kind, p.network);
-        }
-        if (_expiryCtrl.text.trim().isEmpty && p.expiry.isNotEmpty) {
-          _expiryCtrl.text = p.expiry;
-        }
-        if (_holderCtrl.text.trim().isEmpty && p.holderName.isNotEmpty) {
-          _holderCtrl.text = p.holderName;
-        }
-        if (_fatherCtrl.text.trim().isEmpty && p.fatherName.isNotEmpty) {
-          _fatherCtrl.text = p.fatherName;
-        }
-        if (_dobCtrl.text.trim().isEmpty && p.dob.isNotEmpty) {
-          _dobCtrl.text = p.dob;
-        }
-        if (_kind == CardKind.payment &&
-            !_manualBankChoice &&
-            p.bankId != 'generic') {
-          _bankId = p.bankId;
-          _network = p.network;
-        }
-      }
-    });
   }
 
   Future<void> _save() async {
@@ -373,6 +532,8 @@ class _CardFormScreenState extends State<CardFormScreen> {
     final designs = BankCatalog.designsForBank(_bankId);
     final digits = _cleanNumber();
     final checksumHint = _checksumWarning(digits);
+    final frontScannedWithoutNumber =
+        _frontPhoto != null && digits.isEmpty && _backPhoto == null;
 
     return UiScaffold(
       appBar: UiAppBar(
@@ -395,14 +556,31 @@ class _CardFormScreenState extends State<CardFormScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.initialScan != null) ...[
-              const UiAlert(
-                'Scanned from photo. Verify the number and tap Save.',
+            if (frontScannedWithoutNumber) ...[
+              UiAlert(
+                'Card number printed on the back? Scan the back side to auto-fill the number, expiry, and CVV.',
+                status: UiStatus.info,
+                action: UiButton(
+                  'Scan Back Side',
+                  size: UiSize.sm,
+                  icon: Icons.flip_camera_android_rounded,
+                  onPressed: () => _capturePhoto(
+                    backSide: true,
+                    forNumberExtraction: true,
+                  ),
+                ),
+              ),
+              const UiGap(UiSpace.md),
+            ] else if (widget.initialScan != null) ...[
+              UiAlert(
+                widget.initialScan!.isBackSide
+                    ? 'Scanned number & details from back photo. Optionally add a front photo below.'
+                    : 'Scanned & auto-enhanced photo. Verify the number and tap Save.',
                 status: UiStatus.info,
               ),
               const UiGap(UiSpace.md),
             ],
-            // Live rendered card preview
+
             VisualCard(
               card: preview,
               revealNumber: true,
@@ -437,6 +615,53 @@ class _CardFormScreenState extends State<CardFormScreen> {
               ),
               const UiGap(UiSpace.lg),
             ],
+
+            // Select where to pick the Card / ID Number from (Front Side vs Back Side)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pick Number From',
+                    style: text.labelLarge?.copyWith(color: colors.text),
+                  ),
+                ),
+                if (_rescanning)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: UiSpinner(size: 16),
+                  ),
+                UiButton(
+                  _numberSource == CardNumberSource.back
+                      ? (_backPhoto == null ? 'Scan Back' : 'Read Back')
+                      : (_frontPhoto == null ? 'Scan Front' : 'Read Front'),
+                  icon: Icons.document_scanner_outlined,
+                  size: UiSize.sm,
+                  variant: UiButtonVariant.secondary,
+                  onPressed: _rescanning
+                      ? null
+                      : () => _selectNumberSource(_numberSource),
+                ),
+              ],
+            ),
+            const UiGap(UiSpace.xs),
+            UiSegmentedControl<CardNumberSource>(
+              [
+                UiSegment(
+                  CardNumberSource.front,
+                  label: _frontPhoto != null ? 'Front Side ✓' : 'Front Side',
+                  icon: Icons.credit_card_rounded,
+                ),
+                UiSegment(
+                  CardNumberSource.back,
+                  label: _backPhoto != null ? 'Back Side ✓' : 'Back Side',
+                  icon: Icons.flip_to_back_rounded,
+                ),
+              ],
+              value: _numberSource,
+              expand: true,
+              onChanged: (src) => unawaited(_selectNumberSource(src)),
+            ),
+            const UiGap(UiSpace.md),
 
             // Card / ID Number
             UiTextField(
@@ -793,7 +1018,7 @@ class _CardFormScreenState extends State<CardFormScreen> {
 
             const UiGap(UiSpace.lg),
             Text(
-              'Captured Photos (Encrypted)',
+              'Captured Photos (Auto-Enhanced & Encrypted)',
               style: text.labelLarge?.copyWith(color: colors.text),
             ),
             const UiGap(UiSpace.sm),
@@ -804,10 +1029,14 @@ class _CardFormScreenState extends State<CardFormScreen> {
                     title: 'Front Photo',
                     bytes: _frontPhoto,
                     onAdd: () => _capturePhoto(backSide: false),
+                    onTune: _frontPhoto == null
+                        ? null
+                        : () => _openPhotoTuneSheet(backSide: false),
                     onRemove: _frontPhoto == null
                         ? null
                         : () => setState(() {
                               _frontPhoto = null;
+                              _frontRawPhoto = null;
                               _frontPhotoDirty = false;
                               _removeFront = true;
                               if (_designId == kCapturedPhotoDesignId) {
@@ -822,10 +1051,14 @@ class _CardFormScreenState extends State<CardFormScreen> {
                     title: 'Back Photo',
                     bytes: _backPhoto,
                     onAdd: () => _capturePhoto(backSide: true),
+                    onTune: _backPhoto == null
+                        ? null
+                        : () => _openPhotoTuneSheet(backSide: true),
                     onRemove: _backPhoto == null
                         ? null
                         : () => setState(() {
                               _backPhoto = null;
+                              _backRawPhoto = null;
                               _backPhotoDirty = false;
                               _removeBack = true;
                             }),
@@ -876,18 +1109,217 @@ class _CardFormScreenState extends State<CardFormScreen> {
   }
 }
 
+class _TunedPhotoResult {
+  const _TunedPhotoResult({required this.bytes, required this.rescanNumber});
+  final Uint8List bytes;
+  final bool rescanNumber;
+}
+
+class _PhotoBrightnessContrastSheet extends StatefulWidget {
+  const _PhotoBrightnessContrastSheet({
+    required this.title,
+    required this.baseBytes,
+  });
+
+  final String title;
+  final Uint8List baseBytes;
+
+  @override
+  State<_PhotoBrightnessContrastSheet> createState() =>
+      _PhotoBrightnessContrastSheetState();
+}
+
+class _PhotoBrightnessContrastSheetState
+    extends State<_PhotoBrightnessContrastSheet> {
+  late Uint8List _previewBytes = widget.baseBytes;
+  double _brightness = 0.08;
+  double _contrast = 1.18;
+  bool _autoLevels = true;
+  bool _busy = false;
+  int _reqGen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_rebuildPreview());
+  }
+
+  Future<void> _rebuildPreview() async {
+    final gen = ++_reqGen;
+    setState(() => _busy = true);
+    final updated = await OcrService.adjustPhotoBytes(
+      widget.baseBytes,
+      brightnessDelta: _brightness,
+      contrastFactor: _contrast,
+      autoLevels: _autoLevels,
+    );
+    if (!mounted || gen != _reqGen) return;
+    setState(() {
+      _previewBytes = updated;
+      _busy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = context.text;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(widget.title, style: text.titleMedium),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _brightness = 0.0;
+                      _contrast = 1.0;
+                      _autoLevels = true;
+                    });
+                    unawaited(_rebuildPreview());
+                  },
+                  child: const Text('Reset'),
+                ),
+              ],
+            ),
+            const UiGap(UiSpace.sm),
+            AspectRatio(
+              aspectRatio: 1.586,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.memory(
+                      _previewBytes,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
+                    if (_busy)
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const UiSpinner(size: 16, color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const UiGap(UiSpace.md),
+            UiSwitchTile(
+              'Auto Brightness & Histogram Contrast',
+              value: _autoLevels,
+              onChanged: (v) {
+                setState(() => _autoLevels = v);
+                unawaited(_rebuildPreview());
+              },
+            ),
+            const UiGap(UiSpace.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Brightness', style: text.labelMedium),
+                Text(
+                  '${_brightness >= 0 ? "+" : ""}${(_brightness * 100).round()}%',
+                  style: text.labelMedium?.copyWith(color: colors.accent),
+                ),
+              ],
+            ),
+            Slider(
+              value: _brightness,
+              min: -0.35,
+              max: 0.50,
+              divisions: 34,
+              onChanged: (v) => setState(() => _brightness = v),
+              onChangeEnd: (_) => unawaited(_rebuildPreview()),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Contrast', style: text.labelMedium),
+                Text(
+                  '${(_contrast * 100).round()}%',
+                  style: text.labelMedium?.copyWith(color: colors.accent),
+                ),
+              ],
+            ),
+            Slider(
+              value: _contrast,
+              min: 0.80,
+              max: 1.80,
+              divisions: 25,
+              onChanged: (v) => setState(() => _contrast = v),
+              onChangeEnd: (_) => unawaited(_rebuildPreview()),
+            ),
+            const UiGap(UiSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: UiButton(
+                    'Apply Photo',
+                    variant: UiButtonVariant.secondary,
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).pop(
+                              _TunedPhotoResult(
+                                bytes: _previewBytes,
+                                rescanNumber: false,
+                              ),
+                            ),
+                  ),
+                ),
+                const UiGap(UiSpace.sm),
+                Expanded(
+                  child: UiButton(
+                    'Apply & Read Number',
+                    icon: Icons.document_scanner_rounded,
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).pop(
+                              _TunedPhotoResult(
+                                bytes: _previewBytes,
+                                rescanNumber: true,
+                              ),
+                            ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PhotoSlot extends StatelessWidget {
   const _PhotoSlot({
     required this.title,
     required this.bytes,
     required this.onAdd,
     required this.onRemove,
+    this.onTune,
   });
 
   final String title;
   final Uint8List? bytes;
   final VoidCallback onAdd;
   final VoidCallback? onRemove;
+  final VoidCallback? onTune;
 
   @override
   Widget build(BuildContext context) {
@@ -897,7 +1329,7 @@ class _PhotoSlot extends StatelessWidget {
       onTap: onAdd,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        height: 108,
+        height: 112,
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(14),
@@ -909,7 +1341,7 @@ class _PhotoSlot extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.memory(bytes!, fit: BoxFit.cover),
+                    Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true),
                     Positioned(
                       left: 6,
                       bottom: 6,
@@ -932,6 +1364,43 @@ class _PhotoSlot extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (onTune != null)
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: GestureDetector(
+                          onTap: onTune,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.tune_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Enhance',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     if (onRemove != null)
                       Positioned(
                         top: 6,
