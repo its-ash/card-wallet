@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../core/card_model.dart';
@@ -12,12 +14,14 @@ class WalletCardStack extends StatelessWidget {
     required this.cards,
     required this.onTapCard,
     this.onLongPressCard,
+    this.photoLookup,
     this.peekHeight = 56,
   });
 
   final List<CardItem> cards;
   final ValueChanged<CardItem> onTapCard;
   final ValueChanged<CardItem>? onLongPressCard;
+  final Uint8List? Function(String? photoId)? photoLookup;
   final double peekHeight;
 
   @override
@@ -46,6 +50,7 @@ class WalletCardStack extends StatelessWidget {
                   right: 0,
                   child: _StackedCardSlot(
                     card: cards[i],
+                    frontPhotoBytes: photoLookup?.call(cards[i].frontPhotoId),
                     imageCacheWidth: decodeW,
                     onTap: () => onTapCard(cards[i]),
                     onLongPress: onLongPressCard == null
@@ -66,10 +71,12 @@ class _StackedCardSlot extends StatefulWidget {
     required this.card,
     required this.imageCacheWidth,
     required this.onTap,
+    this.frontPhotoBytes,
     this.onLongPress,
   });
 
   final CardItem card;
+  final Uint8List? frontPhotoBytes;
   final int imageCacheWidth;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -104,6 +111,7 @@ class _StackedCardSlotState extends State<_StackedCardSlot> {
                 card: widget.card,
                 revealNumber: false,
                 imageCacheWidth: widget.imageCacheWidth,
+                frontPhotoBytes: widget.frontPhotoBytes,
               ),
             ),
           ),

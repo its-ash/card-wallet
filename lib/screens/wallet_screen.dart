@@ -129,7 +129,8 @@ class _WalletScreenState extends State<WalletScreen> {
       if (!mounted || picked == null) return;
       final scan = await ocr.processImageFile(
         picked.path,
-        cropToCardRatio: false,
+        cropToCardRatio: true,
+        fromCameraGuide: false,
       );
       if (!mounted) return;
       await _openForm(
@@ -259,7 +260,7 @@ class _WalletScreenState extends State<WalletScreen> {
         children: [
           Expanded(
             child: Text(
-              'Wallet',
+              'Card Wallet',
               style: text.displaySmall?.copyWith(
                 color: colors.text,
                 fontWeight: FontWeight.w700,
@@ -342,6 +343,7 @@ class _WalletScreenState extends State<WalletScreen> {
                         onTapCard: _openDetail,
                         onLongPressCard: _onCardLongPress,
                         onQuickCopy: _copyCardNumber,
+                        photoLookup: _ctrl.cachedPhoto,
                       ),
                     ),
                   ],
@@ -373,6 +375,7 @@ class _WalletScreenState extends State<WalletScreen> {
                                 cards: filtered,
                                 onTapCard: _openDetail,
                                 onLongPressCard: _onCardLongPress,
+                                photoLookup: _ctrl.cachedPhoto,
                               ),
                             ),
                           ),
@@ -426,7 +429,11 @@ class _WalletScreenState extends State<WalletScreen> {
               ),
               child: Row(
                 children: [
-                  VisualCardThumbnail(card: card, width: 64),
+                  VisualCardThumbnail(
+                    card: card,
+                    width: 64,
+                    photoBytes: _ctrl.cachedPhoto(card.frontPhotoId),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

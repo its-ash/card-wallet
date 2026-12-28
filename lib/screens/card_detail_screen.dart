@@ -196,11 +196,15 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                       showBack: _showBack,
                       revealNumber: _revealNumber,
                       revealCvv: _revealCvv,
+                      frontPhotoBytes: _frontPhoto ?? _ctrl.cachedPhoto(card.frontPhotoId),
+                      backPhotoBytes: _backPhoto ?? _ctrl.cachedPhoto(card.backPhotoId),
                       onTap: () => setState(() => _showBack = !_showBack),
                     )
                   : VisualCard(
                       card: card,
                       revealNumber: _revealNumber,
+                      frontPhotoBytes: _frontPhoto ?? _ctrl.cachedPhoto(card.frontPhotoId),
+                      backPhotoBytes: _backPhoto ?? _ctrl.cachedPhoto(card.backPhotoId),
                     ),
             ),
           ),

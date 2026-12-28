@@ -1,4 +1,4 @@
-STORE_ID := wallet
+STORE_ID := card-wallet
 
 .PHONY: run build clean test
 
@@ -16,10 +16,10 @@ clean:
 	rm -rf dist
 
 # deploy, release, bump, store-check, store-meta, version
-EXTRA_ASSETS := dist/card.apk
+EXTRA_ASSETS := dist/card.apk dist/wallet.apk
 RELEASE_DEPS := legacy-asset
 
 legacy-asset:
-	@mkdir -p dist && cp "$(APK)" dist/card.apk
+	@mkdir -p dist && cp "$(APK)" dist/card.apk && cp "$(APK)" dist/wallet.apk
 
 include store.mk

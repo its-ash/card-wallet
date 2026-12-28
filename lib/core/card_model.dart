@@ -1,3 +1,5 @@
+const String kCapturedPhotoDesignId = 'captured_photo';
+
 enum CardKind {
   payment,
   aadhaar,
@@ -115,6 +117,7 @@ class CardItem {
   bool get isPayment => kind == CardKind.payment;
   bool get isGovernmentId => kind == CardKind.aadhaar || kind == CardKind.pan;
   bool get hasPhotos => frontPhotoId != null || backPhotoId != null;
+  bool get usesCapturedPhoto => designId == kCapturedPhotoDesignId;
 
   /// Raw checkout-ready number (digits only for payment/Aadhaar, uppercase for PAN).
   String get copyableNumber => switch (kind) {

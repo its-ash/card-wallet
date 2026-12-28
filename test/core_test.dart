@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:card/core/bank_catalog.dart';
 import 'package:card/core/card_model.dart';
 import 'package:card/core/card_ocr.dart';
+import 'package:card/services/ocr_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 
 void main() {
   group('Checksums & Network detection', () {
@@ -80,6 +82,41 @@ CVV 847
 ''';
       final backRes = CardOcrParser.parse(back, isBackSide: true);
       expect(backRes.cvv, '847');
+    });
+
+    test('Parses horizontal credit card with split blocks, embossed OCR noise, and same-row network token', () {
+      const horizontalSplit = '''
+ICICI BANK   PLATINUM CHIP
+4532   O151
+VALID THRU 08 29
+1283   0366
+ASHVINI JANGID   VISA
+''';
+      final res = CardOcrParser.parse(horizontalSplit);
+      expect(res.kind, CardKind.payment);
+      expect(res.number, '4532015112830366');
+      expect(res.expiry, '08/29');
+      expect(res.holderName, 'Ashvini Jangid');
+      expect(res.bankId, 'icici');
+      expect(res.network, CardNetwork.visa);
+    });
+
+    test('detectAndCropCardEdges trims background border around a horizontal card', () {
+      // Dark table 800x600 with a bright 560x353 horizontal card centered inside it.
+      final canvas = img.Image(width: 800, height: 600);
+      img.fill(canvas, color: img.ColorRgb8(24, 26, 30));
+      img.fillRect(
+        canvas,
+        x1: 120,
+        y1: 124,
+        x2: 680,
+        y2: 477,
+        color: img.ColorRgb8(220, 185, 95),
+      );
+      final cropped = OcrService.detectAndCropCardEdges(canvas, fromCameraGuide: false);
+      expect(cropped.width, inInclusiveRange(530, 590));
+      expect(cropped.height, inInclusiveRange(330, 380));
+      expect(cropped.width / cropped.height, closeTo(1.586, 0.14));
     });
 
     test('Parses Aadhaar card and skips 16-digit VID', () {

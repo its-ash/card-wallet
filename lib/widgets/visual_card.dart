@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +22,8 @@ class VisualCard extends StatelessWidget {
     this.compact = false,
     this.showShadow = true,
     this.imageCacheWidth,
+    this.frontPhotoBytes,
+    this.backPhotoBytes,
   });
 
   final CardItem card;
@@ -31,38 +34,65 @@ class VisualCard extends StatelessWidget {
   final bool compact;
   final bool showShadow;
   final int? imageCacheWidth;
+  final Uint8List? frontPhotoBytes;
+  final Uint8List? backPhotoBytes;
 
   @override
   Widget build(BuildContext context) {
-    final child = switch (card.kind) {
-      CardKind.aadhaar => _AadhaarCardFace(
-          card: card,
-          revealNumber: revealNumber,
-          borderRadius: borderRadius,
-          showShadow: showShadow,
-        ),
-      CardKind.pan => _PanCardFace(
-          card: card,
-          revealNumber: revealNumber,
-          borderRadius: borderRadius,
-          showShadow: showShadow,
-        ),
-      CardKind.payment => showBack
-          ? _PaymentCardBack(
-              card: card,
-              revealCvv: revealCvv,
-              borderRadius: borderRadius,
-              showShadow: showShadow,
-            )
-          : _PaymentCardFront(
-              card: card,
-              revealNumber: revealNumber,
-              borderRadius: borderRadius,
-              compact: compact,
-              showShadow: showShadow,
-              imageCacheWidth: imageCacheWidth,
-            ),
-    };
+    final Widget child;
+    if (card.usesCapturedPhoto && !showBack && frontPhotoBytes != null) {
+      child = _CapturedPhotoCardFace(
+        card: card,
+        photoBytes: frontPhotoBytes!,
+        revealNumber: revealNumber,
+        isBack: false,
+        revealCvv: false,
+        borderRadius: borderRadius,
+        showShadow: showShadow,
+        imageCacheWidth: imageCacheWidth,
+      );
+    } else if (card.usesCapturedPhoto && showBack && backPhotoBytes != null) {
+      child = _CapturedPhotoCardFace(
+        card: card,
+        photoBytes: backPhotoBytes!,
+        revealNumber: revealNumber,
+        isBack: true,
+        revealCvv: revealCvv,
+        borderRadius: borderRadius,
+        showShadow: showShadow,
+        imageCacheWidth: imageCacheWidth,
+      );
+    } else {
+      child = switch (card.kind) {
+        CardKind.aadhaar => _AadhaarCardFace(
+            card: card,
+            revealNumber: revealNumber,
+            borderRadius: borderRadius,
+            showShadow: showShadow,
+          ),
+        CardKind.pan => _PanCardFace(
+            card: card,
+            revealNumber: revealNumber,
+            borderRadius: borderRadius,
+            showShadow: showShadow,
+          ),
+        CardKind.payment => showBack
+            ? _PaymentCardBack(
+                card: card,
+                revealCvv: revealCvv,
+                borderRadius: borderRadius,
+                showShadow: showShadow,
+              )
+            : _PaymentCardFront(
+                card: card,
+                revealNumber: revealNumber,
+                borderRadius: borderRadius,
+                compact: compact,
+                showShadow: showShadow,
+                imageCacheWidth: imageCacheWidth,
+              ),
+      };
+    }
 
     return AspectRatio(
       aspectRatio: kCardAspectRatio,
@@ -77,14 +107,39 @@ class VisualCardThumbnail extends StatelessWidget {
     super.key,
     required this.card,
     this.width = 64,
+    this.photoBytes,
   });
 
   final CardItem card;
   final double width;
+  final Uint8List? photoBytes;
 
   @override
   Widget build(BuildContext context) {
     final height = width / kCardAspectRatio;
+    if (card.usesCapturedPhoto && photoBytes != null) {
+      final decodeW = (width * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(128, 320);
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.18),
+            width: 0.6,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.memory(
+          photoBytes!,
+          fit: BoxFit.cover,
+          cacheWidth: decodeW,
+          gaplessPlayback: true,
+        ),
+      );
+    }
     if (card.kind == CardKind.aadhaar) {
       return Container(
         width: width,
@@ -196,6 +251,8 @@ class FlippableVisualCard extends StatelessWidget {
     required this.showBack,
     required this.revealNumber,
     required this.revealCvv,
+    this.frontPhotoBytes,
+    this.backPhotoBytes,
     this.onTap,
   });
 
@@ -203,6 +260,8 @@ class FlippableVisualCard extends StatelessWidget {
   final bool showBack;
   final bool revealNumber;
   final bool revealCvv;
+  final Uint8List? frontPhotoBytes;
+  final Uint8List? backPhotoBytes;
   final VoidCallback? onTap;
 
   @override
@@ -230,15 +289,147 @@ class FlippableVisualCard extends StatelessWidget {
                       revealNumber: revealNumber,
                       showBack: true,
                       revealCvv: revealCvv,
+                      frontPhotoBytes: frontPhotoBytes,
+                      backPhotoBytes: backPhotoBytes,
                     ),
                   )
                 : VisualCard(
                     card: card,
                     revealNumber: revealNumber,
                     showBack: false,
+                    frontPhotoBytes: frontPhotoBytes,
+                    backPhotoBytes: backPhotoBytes,
                   ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _CapturedPhotoCardFace extends StatelessWidget {
+  const _CapturedPhotoCardFace({
+    required this.card,
+    required this.photoBytes,
+    required this.revealNumber,
+    required this.isBack,
+    required this.revealCvv,
+    required this.borderRadius,
+    required this.showShadow,
+    this.imageCacheWidth,
+  });
+
+  final CardItem card;
+  final Uint8List photoBytes;
+  final bool revealNumber;
+  final bool isBack;
+  final bool revealCvv;
+  final double borderRadius;
+  final bool showShadow;
+  final int? imageCacheWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final decodeW = imageCacheWidth ??
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(640, 1024);
+    final numberText = revealNumber ? card.formattedNumber : card.maskedNumber;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        color: const Color(0xFF14161B),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.22),
+          width: 0.8,
+        ),
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.42),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.memory(
+              photoBytes,
+              fit: BoxFit.cover,
+              cacheWidth: decodeW,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 1.2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.08),
+                      Colors.white.withValues(alpha: 0.34),
+                      Colors.white.withValues(alpha: 0.08),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (isBack && card.cvv.isNotEmpty)
+              Positioned(
+                right: 14,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'CVV ${revealCvv ? card.cvv : '•••'}',
+                    style: UiTypography.mono(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              )
+            else if (!isBack && !revealNumber && numberText.isNotEmpty)
+              Positioned(
+                left: 14,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.64),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      width: 0.6,
+                    ),
+                  ),
+                  child: Text(
+                    numberText,
+                    style: UiTypography.mono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ).copyWith(letterSpacing: 1.0),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

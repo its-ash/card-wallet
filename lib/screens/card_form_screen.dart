@@ -88,11 +88,12 @@ class _CardFormScreenState extends State<CardFormScreen> {
       _kind = p.kind;
       _subType = p.subType;
       _bankId = p.bankId;
-      _designId = p.designId;
+      _designId = kCapturedPhotoDesignId;
       _network = p.network;
       _gender = p.gender;
       _frontPhoto = scan.photoBytes;
       _frontPhotoDirty = true;
+      _manualDesignChoice = true;
       _numberCtrl.text = _formatInputForKind(p.number, _kind, _network);
       _expiryCtrl.text = p.expiry;
       _cvvCtrl.text = p.cvv;
@@ -102,7 +103,6 @@ class _CardFormScreenState extends State<CardFormScreen> {
       _labelCtrl.text = p.suggestedLabel;
       if (p.bankId != 'generic') {
         _manualBankChoice = true;
-        _manualDesignChoice = true;
       }
     } else {
       _kind = widget.initialKind;
@@ -234,7 +234,8 @@ class _CardFormScreenState extends State<CardFormScreen> {
             picked.path,
             hintKind: _kind,
             isBackSide: backSide,
-            cropToCardRatio: false,
+            cropToCardRatio: true,
+            fromCameraGuide: false,
           );
         }
       } finally {
@@ -255,6 +256,8 @@ class _CardFormScreenState extends State<CardFormScreen> {
         _frontPhoto = scan!.photoBytes;
         _frontPhotoDirty = true;
         _removeFront = false;
+        _designId = kCapturedPhotoDesignId;
+        _manualDesignChoice = true;
         final p = scan.parsed;
         if (_numberCtrl.text.trim().isEmpty && p.number.isNotEmpty) {
           _numberCtrl.text = _formatInputForKind(p.number, _kind, p.network);
@@ -275,7 +278,6 @@ class _CardFormScreenState extends State<CardFormScreen> {
             !_manualBankChoice &&
             p.bankId != 'generic') {
           _bankId = p.bankId;
-          _designId = p.designId;
           _network = p.network;
         }
       }
@@ -288,12 +290,16 @@ class _CardFormScreenState extends State<CardFormScreen> {
     try {
       final now = DateTime.now().toUtc();
       final base = widget.editingCard;
+      final useCapturedFace =
+          _designId == kCapturedPhotoDesignId && _frontPhoto != null;
       final item = CardItem(
         id: base?.id ?? AppController.newId(),
         kind: _kind,
         subType: _subType,
         bankId: _kind == CardKind.payment ? _bankId : 'generic',
-        designId: _kind == CardKind.payment ? _designId : 'generic_obsidian',
+        designId: useCapturedFace
+            ? kCapturedPhotoDesignId
+            : (_kind == CardKind.payment ? _designId : 'generic_obsidian'),
         network: _kind == CardKind.payment ? _network : CardNetwork.unknown,
         number: _cleanNumber(),
         expiry: _kind == CardKind.payment ? _expiryCtrl.text.trim() : '',
@@ -397,7 +403,12 @@ class _CardFormScreenState extends State<CardFormScreen> {
               const UiGap(UiSpace.md),
             ],
             // Live rendered card preview
-            VisualCard(card: preview, revealNumber: true),
+            VisualCard(
+              card: preview,
+              revealNumber: true,
+              frontPhotoBytes: _frontPhoto,
+              backPhotoBytes: _backPhoto,
+            ),
             const UiGap(UiSpace.lg),
 
             if (!_isEditing) ...[
@@ -535,10 +546,12 @@ class _CardFormScreenState extends State<CardFormScreen> {
                   setState(() {
                     _bankId = id;
                     _manualBankChoice = true;
-                    _designId = bank.defaultDesignId;
-                    _manualDesignChoice = false;
+                    if (_designId != kCapturedPhotoDesignId) {
+                      _designId = bank.defaultDesignId;
+                      _manualDesignChoice = false;
+                    }
                     if (_labelCtrl.text.trim().isEmpty) {
-                      _labelCtrl.text = BankCatalog.designById(_designId).name;
+                      _labelCtrl.text = BankCatalog.designById(bank.defaultDesignId).name;
                     }
                   });
                 },
@@ -551,112 +564,129 @@ class _CardFormScreenState extends State<CardFormScreen> {
               const UiGap(UiSpace.sm),
               SizedBox(
                 height: 86,
-                child: ListView.separated(
+                child: ListView(
                   scrollDirection: Axis.horizontal,
-                  itemCount: designs.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (context, idx) {
-                    final d = designs[idx];
-                    final selected = d.id == _designId;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _designId = d.id;
+                  children: [
+                    if (_frontPhoto != null) ...[
+                      _CapturedPhotoDesignTile(
+                        photoBytes: _frontPhoto!,
+                        selected: _designId == kCapturedPhotoDesignId,
+                        onTap: () => setState(() {
+                          _designId = kCapturedPhotoDesignId;
                           _manualDesignChoice = true;
-                          if (d.bankId != 'generic') {
-                            _labelCtrl.text = d.name;
-                          }
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        width: 132,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          gradient: d.hasArtwork
-                              ? null
-                              : LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: d.gradient,
-                                ),
-                          border: Border.all(
-                            color: selected ? colors.accent : colors.border,
-                            width: selected ? 2.5 : 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (d.hasArtwork)
-                              Image.asset(
-                                d.imageAsset!,
-                                fit: BoxFit.cover,
-                                cacheWidth: 360,
-                                gaplessPlayback: true,
-                                filterQuality: FilterQuality.medium,
-                              ),
-                            if (d.hasArtwork)
-                              Positioned.fill(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      stops: const [0.45, 1.0],
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.78),
-                                      ],
-                                    ),
-                                  ),
+                        }),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    _CustomPhotoActionTile(
+                      hasPhoto: _frontPhoto != null,
+                      onTap: () => _capturePhoto(backSide: false),
+                    ),
+                    for (var idx = 0; idx < designs.length; idx++) ...[
+                      const SizedBox(width: 10),
+                      Builder(
+                        builder: (context) {
+                          final d = designs[idx];
+                          final selected = d.id == _designId;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _designId = d.id;
+                                _manualDesignChoice = true;
+                                if (d.bankId != 'generic') {
+                                  _labelCtrl.text = d.name;
+                                }
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              width: 132,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: d.hasArtwork
+                                    ? null
+                                    : LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: d.gradient,
+                                      ),
+                                border: Border.all(
+                                  color: selected ? colors.accent : colors.border,
+                                  width: selected ? 2.5 : 1,
                                 ),
                               ),
-                            Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                              clipBehavior: Clip.antiAlias,
+                              child: Stack(
+                                fit: StackFit.expand,
                                 children: [
-                                  Align(
-                                    alignment: Alignment.topRight,
-                                    child: selected
-                                        ? Container(
-                                            decoration: const BoxDecoration(
-                                              color: Colors.black54,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            padding: const EdgeInsets.all(2),
-                                            child: const Icon(
-                                              Icons.check_circle_rounded,
-                                              size: 16,
-                                              color: Colors.white,
-                                            ),
-                                          )
-                                        : const SizedBox(height: 20),
-                                  ),
-                                  Text(
-                                    d.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: d.hasArtwork
-                                          ? Colors.white
-                                          : d.inkColor,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
+                                  if (d.hasArtwork)
+                                    Image.asset(
+                                      d.imageAsset!,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 360,
+                                      gaplessPlayback: true,
+                                      filterQuality: FilterQuality.medium,
+                                    ),
+                                  if (d.hasArtwork)
+                                    Positioned.fill(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            stops: const [0.45, 1.0],
+                                            colors: [
+                                              Colors.transparent,
+                                              Colors.black.withValues(alpha: 0.78),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Align(
+                                          alignment: Alignment.topRight,
+                                          child: selected
+                                              ? Container(
+                                                  decoration: const BoxDecoration(
+                                                    color: Colors.black54,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  padding: const EdgeInsets.all(2),
+                                                  child: const Icon(
+                                                    Icons.check_circle_rounded,
+                                                    size: 16,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const SizedBox(height: 20),
+                                        ),
+                                        Text(
+                                          d.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: d.hasArtwork ? Colors.white : d.inkColor,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ],
+                  ],
                 ),
               ),
               const UiGap(UiSpace.md),
@@ -744,6 +774,23 @@ class _CardFormScreenState extends State<CardFormScreen> {
               ),
             ],
 
+            if (_kind != CardKind.payment && _frontPhoto != null) ...[
+              const UiGap(UiSpace.md),
+              UiSegmentedControl<bool>(
+                const [
+                  UiSegment(true, label: 'Use Captured Photo', icon: Icons.photo_rounded),
+                  UiSegment(false, label: 'Standard Card Face', icon: Icons.badge_outlined),
+                ],
+                value: _designId == kCapturedPhotoDesignId,
+                expand: true,
+                onChanged: (usePhoto) {
+                  setState(() {
+                    _designId = usePhoto ? kCapturedPhotoDesignId : 'generic_obsidian';
+                  });
+                },
+              ),
+            ],
+
             const UiGap(UiSpace.lg),
             Text(
               'Captured Photos (Encrypted)',
@@ -763,6 +810,9 @@ class _CardFormScreenState extends State<CardFormScreen> {
                               _frontPhoto = null;
                               _frontPhotoDirty = false;
                               _removeFront = true;
+                              if (_designId == kCapturedPhotoDesignId) {
+                                _designId = BankCatalog.bankById(_bankId).defaultDesignId;
+                              }
                             }),
                   ),
                 ),
@@ -970,5 +1020,147 @@ class _UpperCaseFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     return newValue.copyWith(text: newValue.text.toUpperCase());
+  }
+}
+
+class _CapturedPhotoDesignTile extends StatelessWidget {
+  const _CapturedPhotoDesignTile({
+    required this.photoBytes,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Uint8List photoBytes;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: 136,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? colors.accent : colors.border,
+            width: selected ? 2.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.memory(
+              photoBytes,
+              fit: BoxFit.cover,
+              cacheWidth: 360,
+              gaplessPlayback: true,
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.35, 1.0],
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.78),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: selected
+                        ? Container(
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            padding: const EdgeInsets.all(2),
+                            child: const Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const SizedBox(height: 20),
+                  ),
+                  const Text(
+                    'Use This Photo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomPhotoActionTile extends StatelessWidget {
+  const _CustomPhotoActionTile({
+    required this.hasPhoto,
+    required this.onTap,
+  });
+
+  final bool hasPhoto;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 118,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: colors.border),
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.crop_original_rounded,
+              size: 22,
+              color: colors.accent,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasPhoto ? 'Custom Photo' : 'Use Photo',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

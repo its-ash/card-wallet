@@ -1,4 +1,4 @@
-# Wallet (package: card / com.itsash.card)
+# Card Wallet (package: card / com.itsash.card)
 
 Offline, fingerprint-locked Android wallet for credit/debit cards, Aadhaar, and
 PAN cards. On-device camera OCR auto-reads numbers, expiry, names, banks, and

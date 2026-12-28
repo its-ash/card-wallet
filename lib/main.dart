@@ -35,7 +35,7 @@ class CardApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return UiApp(
-      title: 'Wallet',
+      title: 'Card Wallet',
       themeMode: ThemeMode.dark,
       home: CardGate(controller: controller),
     );

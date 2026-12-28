@@ -217,7 +217,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const UiGap(UiSpace.lg),
             const UiAppearanceSection(),
             const UiGap(UiSpace.lg),
-            const UiUpdateSection(storeId: 'wallet'),
+            const UiUpdateSection(storeId: 'card-wallet'),
             const UiGap(UiSpace.xl),
           ],
         ),

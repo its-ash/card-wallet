@@ -133,7 +133,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
         picked.path,
         hintKind: _kind,
         isBackSide: widget.isBackSide,
-        cropToCardRatio: false,
+        cropToCardRatio: true,
+        fromCameraGuide: false,
       );
       if (!mounted) return;
       Navigator.of(context).pop(scan);

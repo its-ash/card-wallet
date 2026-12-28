@@ -23,12 +23,14 @@ class CoverFlowCardDeck extends StatefulWidget {
     required this.onTapCard,
     this.onLongPressCard,
     this.onQuickCopy,
+    this.photoLookup,
   });
 
   final List<CardItem> cards;
   final ValueChanged<CardItem> onTapCard;
   final ValueChanged<CardItem>? onLongPressCard;
   final ValueChanged<CardItem>? onQuickCopy;
+  final Uint8List? Function(String? photoId)? photoLookup;
 
   @override
   State<CoverFlowCardDeck> createState() => _CoverFlowCardDeckState();
@@ -109,13 +111,17 @@ class _CoverFlowCardDeckState extends State<CoverFlowCardDeck> {
       widget.cards.length,
       (i) {
         final card = widget.cards[i];
+        final photoBytes = widget.photoLookup?.call(card.frontPhotoId);
         return RepaintBoundary(
-          key: ValueKey('face_${card.id}_${card.designId}_${card.updatedAt.millisecondsSinceEpoch}'),
+          key: ValueKey(
+            'face_${card.id}_${card.designId}_${photoBytes?.length ?? 0}_${card.updatedAt.millisecondsSinceEpoch}',
+          ),
           child: VisualCard(
             card: card,
             revealNumber: false,
             showShadow: false,
             imageCacheWidth: decodeWidth,
+            frontPhotoBytes: photoBytes,
           ),
         );
       },

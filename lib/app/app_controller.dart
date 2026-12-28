@@ -158,6 +158,10 @@ class AppController extends ChangeNotifier {
       final loaded = await vault.loadCards();
       loaded.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
       _cards = loaded;
+      for (final c in _cards) {
+        if (c.frontPhotoId != null) await loadPhoto(c.frontPhotoId);
+        if (c.backPhotoId != null) await loadPhoto(c.backPhotoId);
+      }
       _invalidateFilterCache();
       await vault.sweepOrphanPhotos(_cards);
       _status = VaultStatus.unlocked;
@@ -337,6 +341,9 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Uint8List? cachedPhoto(String? photoId) =>
+      photoId == null ? null : _photoCache[photoId];
+
   Future<Uint8List?> loadPhoto(String? photoId) async {
     if (photoId == null) return null;
     final cached = _photoCache[photoId];
@@ -410,6 +417,10 @@ class AppController extends ChangeNotifier {
     _cards = await vault.importBackup(bytes, passphrase, _cards);
     _invalidateFilterCache();
     _photoCache.clear();
+    for (final c in _cards) {
+      if (c.frontPhotoId != null) await loadPhoto(c.frontPhotoId);
+      if (c.backPhotoId != null) await loadPhoto(c.backPhotoId);
+    }
     notifyListeners();
     return (_cards.length - before).clamp(0, _cards.length);
   }

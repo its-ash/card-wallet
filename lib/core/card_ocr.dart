@@ -64,7 +64,6 @@ class CardOcrParser {
 
   static final _panStrict = RegExp(r'\b[A-Z]{5}[0-9]{4}[A-Z]\b');
   static final _dateRegex = RegExp(r'\b(0?[1-9]|[12]\d|3[01])[/\-.](0?[1-9]|1[0-2])[/\-.]((?:19|20)\d{2})\b');
-  static final _expiryRegex = RegExp(r'\b(0[1-9]|1[0-2])\s*[/\-]\s*(\d{2}|\d{4})\b');
 
   static const _cardNoiseWords = {
     'BANK', 'CREDIT', 'DEBIT', 'CARD', 'VALID', 'THRU', 'FROM', 'GOOD',
@@ -249,34 +248,59 @@ class CardOcrParser {
     final lines = raw.split(RegExp(r'[\r\n]+'));
     final candidates = <String>[];
 
-    // 1. Line-by-line 15-16 digit groups (including minor OCR substitutions)
+    // 1. Line-by-line 13-19 digit groups: normalize OCR digit confusions ONLY inside
+    // tokens that already look numeric so words like "SBI CARD" do not turn into digits.
     for (final line in lines) {
-      final norm = _normalizeOcrDigits(line);
-      for (final m in RegExp(r'(?:\d[\s\-]*){15,16}').allMatches(norm)) {
+      final tokenNormalized = line.replaceAllMapped(
+        RegExp(r'[0-9OQoDIl|ZzSsGB]{3,}'),
+        (m) {
+          final tok = m.group(0)!;
+          final realDigits = RegExp(r'\d').allMatches(tok).length;
+          return realDigits * 2 >= tok.length ? _normalizeOcrDigits(tok) : tok;
+        },
+      );
+      for (final m in RegExp(r'(?:\d[\s\-]*){13,19}').allMatches(tokenNormalized)) {
         final d = CardItem.digitsOnly(m.group(0)!);
-        if (d.length == 16 || d.length == 15) candidates.add(d);
+        if (d.length >= 13 && d.length <= 19) candidates.add(d);
       }
     }
 
-    // 2. Vertical / stacked 4-digit blocks (common on modern Indian cards like SBI Cashback, OneCard, Axis)
-    final fourBlocks = <String>[];
-    for (final line in lines) {
-      final trimmed = _normalizeOcrDigits(line).trim();
-      if (RegExp(r'^\d{4}$').hasMatch(trimmed)) {
-        fourBlocks.add(trimmed);
-      }
-    }
-    if (fourBlocks.length >= 4) {
-      for (var i = 0; i <= fourBlocks.length - 4; i++) {
-        candidates.add(fourBlocks.sublist(i, i + 4).join());
+    // 2. Reassemble split horizontal or vertical digit groups (e.g. 4-4-4-4, 4-6-5 Amex,
+    // 8-8, or 4-4-8 when ML Kit splits a horizontal embossed credit card across blocks).
+    final groups = <String>[];
+    for (final tok in raw.split(RegExp(r'[\s,:;|/]+'))) {
+      final cleaned = tok.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+      if (cleaned.length < 3 || cleaned.length > 8) continue;
+      final realDigits = RegExp(r'\d').allMatches(cleaned).length;
+      if (realDigits < 3 || realDigits * 3 < cleaned.length * 2) continue;
+      final norm = _normalizeOcrDigits(cleaned);
+      if (RegExp(r'^\d{3,8}$').hasMatch(norm)) {
+        groups.add(norm);
       }
     }
 
-    // Prefer Luhn-valid matches (16-digit or 15-digit Amex)
+    for (var i = 0; i < groups.length; i++) {
+      final buf = StringBuffer();
+      for (var j = i; j < groups.length && j < i + 4; j++) {
+        // Avoid merging a 2-digit/4-digit expiry year after we already reached 15-16 digits.
+        buf.write(groups[j]);
+        final s = buf.toString();
+        if (s.length == 15 || s.length == 16) {
+          candidates.add(s);
+        } else if (s.length > 16) {
+          break;
+        }
+      }
+    }
+
+    // Prefer Luhn-valid 16-digit (Visa/MC/RuPay) or 15-digit (Amex) matches first.
+    for (final c in candidates) {
+      if ((c.length == 16 || c.length == 15) && luhnValid(c)) return c;
+    }
     for (final c in candidates) {
       if (luhnValid(c)) return c;
     }
-    // Fall back to first 16-digit or 15-digit candidate
+    // Fall back to first plausible 16-digit or 15-digit Amex candidate.
     for (final c in candidates) {
       if (c.length == 16 || (c.length == 15 && (c.startsWith('34') || c.startsWith('37')))) {
         return c;
@@ -287,19 +311,37 @@ class CardOcrParser {
 
   static String _extractExpiry(String raw) {
     final matches = <(int, String)>[];
-    final norm = _normalizeOcrDigits(raw);
-    for (final m in _expiryRegex.allMatches(norm)) {
-      final month = int.tryParse(m.group(1)!) ?? 0;
-      var yearStr = m.group(2)!;
+
+    void addIfValid(String mmStr, String yyRaw) {
+      final month = int.tryParse(mmStr) ?? 0;
+      var yearStr = yyRaw;
       if (yearStr.length == 4) {
         final fullYear = int.tryParse(yearStr) ?? 0;
-        if (fullYear < 2015 || fullYear > 2050) continue;
+        if (fullYear < 2018 || fullYear > 2055) return;
         yearStr = yearStr.substring(2);
       }
       final year = int.tryParse(yearStr) ?? 0;
-      if (month < 1 || month > 12 || year < 15 || year > 55) continue;
-      matches.add((year * 100 + month, '${m.group(1)}/$yearStr'));
+      if (month < 1 || month > 12 || year < 18 || year > 55) return;
+      matches.add((year * 100 + month, '${month.toString().padLeft(2, '0')}/$yearStr'));
     }
+
+    // Normalize digit confusions only around slash/date/expiry patterns.
+    for (final m in RegExp(r'([0-9OQoDIl|]{2})\s*[/\-.]\s*([0-9OQoDIl|ZzSsGB]{2,4})').allMatches(raw)) {
+      final mm = _normalizeOcrDigits(m.group(1)!);
+      final yy = _normalizeOcrDigits(m.group(2)!);
+      if (RegExp(r'^\d{2}$').hasMatch(mm) && RegExp(r'^\d{2,4}$').hasMatch(yy)) {
+        addIfValid(mm, yy);
+      }
+    }
+
+    // Handle embossed horizontal cards where '/' is faint or misread as space or '1' near VALID/THRU/EXP.
+    for (final m in RegExp(
+      r'(?:VALID|THRU|EXP(?:IRES|IRY)?|GOOD)\D{0,14}(0[1-9]|1[0-2])[\s1/.\-]?(2\d|3\d|4\d)\b',
+      caseSensitive: false,
+    ).allMatches(raw)) {
+      addIfValid(m.group(1)!, m.group(2)!);
+    }
+
     if (matches.isEmpty) return '';
     // If both VALID FROM and VALID THRU exist, the later date is expiry.
     matches.sort((a, b) => a.$1.compareTo(b.$1));
@@ -331,16 +373,26 @@ class CardOcrParser {
     String best = '';
     for (final line in lines.reversed) {
       if (RegExp(r'\d').hasMatch(line)) continue;
-      final cleaned = line.replaceAll(RegExp(r'[^A-Za-z\s.]'), '').trim();
-      final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-      if (words.length < 2 || words.length > 4) continue;
-      if (cleaned.length < 5 || cleaned.length > 28) continue;
-      final upperWords = words.map((w) => w.toUpperCase()).toList();
+      final cleaned = line.replaceAll(RegExp(r'[^A-Za-z\s.]'), ' ').trim();
+      // Strip trailing/leading network or card-tier words that often sit on the same
+      // horizontal bottom row as the cardholder name on landscape credit cards (e.g. "ASHVINI JANGID VISA").
+      final rawWords = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      while (rawWords.isNotEmpty && _cardNoiseWords.contains(rawWords.last.replaceAll('.', '').toUpperCase())) {
+        rawWords.removeLast();
+      }
+      while (rawWords.isNotEmpty && _cardNoiseWords.contains(rawWords.first.replaceAll('.', '').toUpperCase())) {
+        rawWords.removeAt(0);
+      }
+      if (rawWords.length < 2 || rawWords.length > 4) continue;
+      final upperWords = rawWords.map((w) => w.replaceAll('.', '').toUpperCase()).toList();
       if (upperWords.any(_cardNoiseWords.contains)) continue;
-      // Cardholder names are typically uppercase on physical cards
-      final isMostlyUpper = cleaned == cleaned.toUpperCase();
-      if (isMostlyUpper) return _titleCase(cleaned);
-      if (best.isEmpty) best = _titleCase(cleaned);
+      final candidate = rawWords.join(' ');
+      if (candidate.length < 4 || candidate.length > 30) continue;
+      final origLetters = line.replaceAll(RegExp(r'[^A-Za-z]'), '');
+      final upperLetters = line.replaceAll(RegExp(r'[^A-Z]'), '');
+      final isMostlyUpper = origLetters.isNotEmpty && upperLetters.length * 4 >= origLetters.length * 3;
+      if (isMostlyUpper) return _titleCase(candidate);
+      if (best.isEmpty) best = _titleCase(candidate);
     }
     return best;
   }

@@ -53,7 +53,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Wallet'), findsOneWidget);
+    expect(find.text('Card Wallet'), findsOneWidget);
     expect(find.text('Your offline card vault'), findsOneWidget);
     ctrl.dispose();
   });
@@ -167,14 +167,14 @@ void main() {
     ctrl.dispose();
   });
 
-  testWidgets('Settings ends with Appearance, Updates, and Developer', (tester) async {
+  testWidgets('Settings ends with Appearance and Updates without Developer', (tester) async {
     final vault = CardVault(platform: platform, rootDir: tempDir);
     final ctrl = AppController(platform: platform, vault: vault, prefs: prefs);
     await tester.runAsync(() => ctrl.initialize());
 
     await tester.pumpWidget(
       UiApp(
-        title: 'Wallet',
+        title: 'Card Wallet',
         home: SettingsScreen(controller: ctrl),
       ),
     );
@@ -190,7 +190,7 @@ void main() {
 
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Updates'), findsOneWidget);
-    expect(find.text('Developer'), findsOneWidget);
+    expect(find.text('Developer'), findsNothing);
     ctrl.dispose();
   });
 }
