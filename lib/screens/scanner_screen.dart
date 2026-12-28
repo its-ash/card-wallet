@@ -357,8 +357,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Text(
                     _isBackSide
-                        ? 'Auto-enhances brightness/contrast & reads number + CVV from back'
-                        : 'Auto-enhances brightness/contrast & reads card details offline',
+                        ? 'Auto perspective-crops, enhances contrast & saturation, and reads number + CVV'
+                        : 'Auto perspective-crops, enhances contrast & saturation, and reads card offline',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.80),

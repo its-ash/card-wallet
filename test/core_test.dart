@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:card/core/bank_catalog.dart';
 import 'package:card/core/card_model.dart';
 import 'package:card/core/card_ocr.dart';
+import 'package:card/services/card_image_processor.dart';
 import 'package:card/services/ocr_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -152,6 +153,118 @@ MASTERCARD
 
       expect(afterFg, greaterThan(beforeFg + 25));
       expect(afterFg - afterBg, greaterThan((beforeFg - beforeBg) * 1.25));
+    });
+
+    test('detectCardQuad crops light card on bright white gradient background', () {
+      // Simulate a white desk with natural lighting gradient (248 top-left -> 218 bottom-right).
+      final canvas = img.Image(width: 900, height: 1200);
+      for (var y = 0; y < canvas.height; y++) {
+        for (var x = 0; x < canvas.width; x++) {
+          final v = (248 - (x / canvas.width) * 16 - (y / canvas.height) * 14).round();
+          canvas.setPixelRgb(x, y, v, v, v);
+        }
+      }
+
+      // Draw a light off-white Aadhaar-like card (520x328) centered on the white desk
+      // with subtle shadow border + saffron/green tricolor header and photo box.
+      const x1 = 190, y1 = 410, x2 = 710, y2 = 738;
+      // Subtle 3px drop shadow around card
+      img.fillRect(canvas, x1: x1 - 3, y1: y1 - 2, x2: x2 + 4, y2: y2 + 5, color: img.ColorRgb8(195, 195, 198));
+      // Light card body
+      img.fillRect(canvas, x1: x1, y1: y1, x2: x2, y2: y2, color: img.ColorRgb8(242, 244, 248));
+      // Tricolor top stripes & dark text bars
+      img.fillRect(canvas, x1: x1 + 12, y1: y1 + 14, x2: x2 - 12, y2: y1 + 36, color: img.ColorRgb8(232, 118, 42));
+      img.fillRect(canvas, x1: x1 + 12, y1: y1 + 42, x2: x2 - 12, y2: y1 + 60, color: img.ColorRgb8(38, 146, 72));
+      img.fillRect(canvas, x1: x1 + 30, y1: y1 + 95, x2: x1 + 145, y2: y1 + 240, color: img.ColorRgb8(72, 96, 130));
+      img.fillRect(canvas, x1: x1 + 170, y1: y1 + 130, x2: x2 - 40, y2: y1 + 150, color: img.ColorRgb8(45, 48, 55));
+      img.fillRect(canvas, x1: x1 + 170, y1: y1 + 175, x2: x2 - 80, y2: y1 + 195, color: img.ColorRgb8(45, 48, 55));
+
+      final (quad, confident) = CardImageProcessor.detectCardQuad(canvas, fromCameraGuide: true);
+      expect(confident, isTrue);
+      // Verify the white outer background was cropped tightly around the card!
+      expect(quad.tl.x * canvas.width, inInclusiveRange(x1 - 26, x1 + 26));
+      expect(quad.tl.y * canvas.height, inInclusiveRange(y1 - 26, y1 + 26));
+      expect(quad.br.x * canvas.width, inInclusiveRange(x2 - 26, x2 + 26));
+      expect(quad.br.y * canvas.height, inInclusiveRange(y2 - 26, y2 + 26));
+    });
+
+    test('detectCardQuad + warpPerspectiveCard straightens perspective-tilted card on white surface', () {
+      // Bright white background 800x600 with a tilted perspective trapezoid blue card.
+      final canvas = img.Image(width: 800, height: 600);
+      img.fill(canvas, color: img.ColorRgb8(245, 245, 245));
+
+      // Perspective trapezoid corners: narrower at top, wider at bottom, slightly rotated.
+      const tl = CardPoint(190, 150);
+      const tr = CardPoint(610, 130);
+      const br = CardPoint(655, 445);
+      const bl = CardPoint(145, 465);
+
+      // Rasterize the filled trapezoid directly.
+      bool pointInQuad(double px, double py) {
+        final pts = [tl, tr, br, bl];
+        for (var i = 0; i < 4; i++) {
+          final a = pts[i];
+          final b = pts[(i + 1) % 4];
+          final cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+          if (cross < 0) return false;
+        }
+        return true;
+      }
+
+      for (var y = 120; y < 480; y++) {
+        for (var x = 135; x < 670; x++) {
+          if (pointInQuad(x.toDouble(), y.toDouble())) {
+            canvas.setPixelRgb(x, y, 28, 72, 168);
+          }
+        }
+      }
+
+      final (quad, confident) = CardImageProcessor.detectCardQuad(canvas, fromCameraGuide: false);
+      expect(confident, isTrue);
+
+      final warped = CardImageProcessor.warpPerspectiveCard(canvas, quad);
+      expect(warped.width / warped.height, closeTo(kIsoCardAspectRatio, 0.08));
+
+      // All 4 inner corners of the warped output must be blue card pixels, NOT white background!
+      for (final (sx, sy) in [
+        (16, 16),
+        (warped.width - 17, 16),
+        (warped.width - 17, warped.height - 17),
+        (16, warped.height - 17),
+      ]) {
+        final px = warped.getPixel(sx, sy);
+        expect(px.b, greaterThan(px.r + 60), reason: 'Corner ($sx,$sy) leaked white background: $px');
+      }
+    });
+
+    test('enhanceCardImage supports manual saturation & auto vibrance', () {
+      final card = img.Image(width: 120, height: 80);
+      img.fill(card, color: img.ColorRgb8(180, 110, 80));
+
+      // Saturation = 0 produces neutral grayscale.
+      final gray = CardImageProcessor.enhanceCardImage(
+        card,
+        params: const CardEditParams(
+          autoEnhance: false,
+          saturation: 0.0,
+          sharpness: 0.0,
+        ),
+      );
+      final gp = gray.getPixel(60, 40);
+      expect((gp.r - gp.g).abs(), lessThanOrEqualTo(1));
+      expect((gp.g - gp.b).abs(), lessThanOrEqualTo(1));
+
+      // Saturation = 1.6 boosts chroma spread.
+      final vivid = CardImageProcessor.enhanceCardImage(
+        card,
+        params: const CardEditParams(
+          autoEnhance: false,
+          saturation: 1.6,
+          sharpness: 0.0,
+        ),
+      );
+      final vp = vivid.getPixel(60, 40);
+      expect(vp.r - vp.b, greaterThan(180 - 80 + 30));
     });
 
     test('Parses Aadhaar card and skips 16-digit VID', () {

@@ -9,8 +9,10 @@ import '../app/app_controller.dart';
 import '../core/bank_catalog.dart';
 import '../core/card_model.dart';
 import '../core/card_ocr.dart';
+import '../services/card_image_processor.dart';
 import '../services/ocr_service.dart';
 import '../widgets/visual_card.dart';
+import 'card_photo_editor_screen.dart';
 import 'scanner_screen.dart';
 
 class CardFormScreen extends StatefulWidget {
@@ -55,6 +57,10 @@ class _CardFormScreenState extends State<CardFormScreen> {
   Uint8List? _backPhoto;
   Uint8List? _frontRawPhoto;
   Uint8List? _backRawPhoto;
+  CardQuad? _frontQuad;
+  CardQuad? _backQuad;
+  CardEditParams _frontEditParams = CardEditParams.autoDefaults;
+  CardEditParams _backEditParams = CardEditParams.autoDefaults;
   bool _frontPhotoDirty = false;
   bool _backPhotoDirty = false;
   bool _removeFront = false;
@@ -97,13 +103,17 @@ class _CardFormScreenState extends State<CardFormScreen> {
       if (scan.isBackSide) {
         _numberSource = CardNumberSource.back;
         _backPhoto = scan.photoBytes;
-        _backRawPhoto = scan.photoBytes;
+        _backRawPhoto = scan.rawSourceBytes ?? scan.photoBytes;
+        _backQuad = scan.detectedQuad;
+        _backEditParams = scan.editParams;
         _backPhotoDirty = true;
         _designId = p.designId;
       } else {
         _numberSource = p.number.isEmpty ? CardNumberSource.back : CardNumberSource.front;
         _frontPhoto = scan.photoBytes;
-        _frontRawPhoto = scan.photoBytes;
+        _frontRawPhoto = scan.rawSourceBytes ?? scan.photoBytes;
+        _frontQuad = scan.detectedQuad;
+        _frontEditParams = scan.editParams;
         _frontPhotoDirty = true;
         _designId = kCapturedPhotoDesignId;
         _manualDesignChoice = true;
@@ -330,7 +340,9 @@ class _CardFormScreenState extends State<CardFormScreen> {
     setState(() {
       if (backSide) {
         _backPhoto = captured.photoBytes;
-        _backRawPhoto = captured.photoBytes;
+        _backRawPhoto = captured.rawSourceBytes ?? captured.photoBytes;
+        _backQuad = captured.detectedQuad;
+        _backEditParams = captured.editParams;
         _backPhotoDirty = true;
         _removeBack = false;
         if (forNumberExtraction || _numberCtrl.text.trim().isEmpty) {
@@ -344,7 +356,9 @@ class _CardFormScreenState extends State<CardFormScreen> {
         );
       } else {
         _frontPhoto = captured.photoBytes;
-        _frontRawPhoto = captured.photoBytes;
+        _frontRawPhoto = captured.rawSourceBytes ?? captured.photoBytes;
+        _frontQuad = captured.detectedQuad;
+        _frontEditParams = captured.editParams;
         _frontPhotoDirty = true;
         _removeFront = false;
         _designId = kCapturedPhotoDesignId;
@@ -362,41 +376,51 @@ class _CardFormScreenState extends State<CardFormScreen> {
     });
   }
 
-  Future<void> _openPhotoTuneSheet({required bool backSide}) async {
+  Future<void> _openPhotoTuneSheet({
+    required bool backSide,
+    bool startOnCrop = false,
+  }) async {
     final base = backSide ? (_backRawPhoto ?? _backPhoto) : (_frontRawPhoto ?? _frontPhoto);
     if (base == null) return;
 
-    final tuned = await showModalBottomSheet<_TunedPhotoResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.colors.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => _PhotoBrightnessContrastSheet(
-        title: backSide ? 'Enhance Back Photo' : 'Enhance Front Photo',
-        baseBytes: base,
+    final edited = await Navigator.of(context).push<EditedCardPhotoResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CardPhotoEditorScreen(
+          title: backSide ? 'Edit Back Photo' : 'Edit Front Photo',
+          rawSourceBytes: base,
+          initialQuad: backSide ? _backQuad : _frontQuad,
+          initialParams: backSide ? _backEditParams : _frontEditParams,
+          initialCropTab: startOnCrop,
+          allowRescan: true,
+        ),
       ),
     );
-    if (!mounted || tuned == null) return;
+    if (!mounted || edited == null) return;
 
     setState(() {
       if (backSide) {
-        _backPhoto = tuned.bytes;
+        _backPhoto = edited.photoBytes;
+        _backRawPhoto = edited.rawSourceBytes;
+        _backQuad = edited.quad;
+        _backEditParams = edited.params;
         _backPhotoDirty = true;
         _removeBack = false;
       } else {
-        _frontPhoto = tuned.bytes;
+        _frontPhoto = edited.photoBytes;
+        _frontRawPhoto = edited.rawSourceBytes;
+        _frontQuad = edited.quad;
+        _frontEditParams = edited.params;
         _frontPhotoDirty = true;
         _removeFront = false;
       }
     });
 
-    if (tuned.rescanNumber) {
+    if (edited.rescanDetails) {
       setState(() {
         _numberSource = backSide ? CardNumberSource.back : CardNumberSource.front;
       });
-      await _rescanPhotoForDetails(tuned.bytes, isBackSide: backSide);
+      await _rescanPhotoForDetails(edited.photoBytes, isBackSide: backSide);
     }
   }
 
@@ -574,9 +598,18 @@ class _CardFormScreenState extends State<CardFormScreen> {
             ] else if (widget.initialScan != null) ...[
               UiAlert(
                 widget.initialScan!.isBackSide
-                    ? 'Scanned number & details from back photo. Optionally add a front photo below.'
-                    : 'Scanned & auto-enhanced photo. Verify the number and tap Save.',
+                    ? 'Auto-cropped & enhanced back photo. Adjust crop or color if needed, then tap Save.'
+                    : 'Auto-cropped & enhanced photo. Tap Crop & Edit to fine-tune corners or colors.',
                 status: UiStatus.info,
+                action: UiButton(
+                  'Crop & Edit Photo',
+                  size: UiSize.sm,
+                  icon: Icons.crop_rotate_rounded,
+                  onPressed: () => _openPhotoTuneSheet(
+                    backSide: widget.initialScan!.isBackSide,
+                    startOnCrop: false,
+                  ),
+                ),
               ),
               const UiGap(UiSpace.md),
             ],
@@ -1037,6 +1070,8 @@ class _CardFormScreenState extends State<CardFormScreen> {
                         : () => setState(() {
                               _frontPhoto = null;
                               _frontRawPhoto = null;
+                              _frontQuad = null;
+                              _frontEditParams = CardEditParams.autoDefaults;
                               _frontPhotoDirty = false;
                               _removeFront = true;
                               if (_designId == kCapturedPhotoDesignId) {
@@ -1059,6 +1094,8 @@ class _CardFormScreenState extends State<CardFormScreen> {
                         : () => setState(() {
                               _backPhoto = null;
                               _backRawPhoto = null;
+                              _backQuad = null;
+                              _backEditParams = CardEditParams.autoDefaults;
                               _backPhotoDirty = false;
                               _removeBack = true;
                             }),
@@ -1109,203 +1146,6 @@ class _CardFormScreenState extends State<CardFormScreen> {
   }
 }
 
-class _TunedPhotoResult {
-  const _TunedPhotoResult({required this.bytes, required this.rescanNumber});
-  final Uint8List bytes;
-  final bool rescanNumber;
-}
-
-class _PhotoBrightnessContrastSheet extends StatefulWidget {
-  const _PhotoBrightnessContrastSheet({
-    required this.title,
-    required this.baseBytes,
-  });
-
-  final String title;
-  final Uint8List baseBytes;
-
-  @override
-  State<_PhotoBrightnessContrastSheet> createState() =>
-      _PhotoBrightnessContrastSheetState();
-}
-
-class _PhotoBrightnessContrastSheetState
-    extends State<_PhotoBrightnessContrastSheet> {
-  late Uint8List _previewBytes = widget.baseBytes;
-  double _brightness = 0.08;
-  double _contrast = 1.18;
-  bool _autoLevels = true;
-  bool _busy = false;
-  int _reqGen = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_rebuildPreview());
-  }
-
-  Future<void> _rebuildPreview() async {
-    final gen = ++_reqGen;
-    setState(() => _busy = true);
-    final updated = await OcrService.adjustPhotoBytes(
-      widget.baseBytes,
-      brightnessDelta: _brightness,
-      contrastFactor: _contrast,
-      autoLevels: _autoLevels,
-    );
-    if (!mounted || gen != _reqGen) return;
-    setState(() {
-      _previewBytes = updated;
-      _busy = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = context.text;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(widget.title, style: text.titleMedium),
-                ),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _brightness = 0.0;
-                      _contrast = 1.0;
-                      _autoLevels = true;
-                    });
-                    unawaited(_rebuildPreview());
-                  },
-                  child: const Text('Reset'),
-                ),
-              ],
-            ),
-            const UiGap(UiSpace.sm),
-            AspectRatio(
-              aspectRatio: 1.586,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.memory(
-                      _previewBytes,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                    ),
-                    if (_busy)
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const UiSpinner(size: 16, color: Colors.white),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const UiGap(UiSpace.md),
-            UiSwitchTile(
-              'Auto Brightness & Histogram Contrast',
-              value: _autoLevels,
-              onChanged: (v) {
-                setState(() => _autoLevels = v);
-                unawaited(_rebuildPreview());
-              },
-            ),
-            const UiGap(UiSpace.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Brightness', style: text.labelMedium),
-                Text(
-                  '${_brightness >= 0 ? "+" : ""}${(_brightness * 100).round()}%',
-                  style: text.labelMedium?.copyWith(color: colors.accent),
-                ),
-              ],
-            ),
-            Slider(
-              value: _brightness,
-              min: -0.35,
-              max: 0.50,
-              divisions: 34,
-              onChanged: (v) => setState(() => _brightness = v),
-              onChangeEnd: (_) => unawaited(_rebuildPreview()),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Contrast', style: text.labelMedium),
-                Text(
-                  '${(_contrast * 100).round()}%',
-                  style: text.labelMedium?.copyWith(color: colors.accent),
-                ),
-              ],
-            ),
-            Slider(
-              value: _contrast,
-              min: 0.80,
-              max: 1.80,
-              divisions: 25,
-              onChanged: (v) => setState(() => _contrast = v),
-              onChangeEnd: (_) => unawaited(_rebuildPreview()),
-            ),
-            const UiGap(UiSpace.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: UiButton(
-                    'Apply Photo',
-                    variant: UiButtonVariant.secondary,
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.of(context).pop(
-                              _TunedPhotoResult(
-                                bytes: _previewBytes,
-                                rescanNumber: false,
-                              ),
-                            ),
-                  ),
-                ),
-                const UiGap(UiSpace.sm),
-                Expanded(
-                  child: UiButton(
-                    'Apply & Read Number',
-                    icon: Icons.document_scanner_rounded,
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.of(context).pop(
-                              _TunedPhotoResult(
-                                bytes: _previewBytes,
-                                rescanNumber: true,
-                              ),
-                            ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _PhotoSlot extends StatelessWidget {
   const _PhotoSlot({
     required this.title,
@@ -1326,7 +1166,7 @@ class _PhotoSlot extends StatelessWidget {
     final colors = context.colors;
     final text = context.text;
     return InkWell(
-      onTap: onAdd,
+      onTap: bytes != null && onTune != null ? onTune : onAdd,
       borderRadius: BorderRadius.circular(14),
       child: Container(
         height: 112,
@@ -1342,6 +1182,42 @@ class _PhotoSlot extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true),
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: GestureDetector(
+                        onTap: onAdd,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.68),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.camera_alt_outlined,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 3),
+                              Text(
+                                'Retake',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       left: 6,
                       bottom: 6,
@@ -1389,7 +1265,7 @@ class _PhotoSlot extends StatelessWidget {
                                 ),
                                 SizedBox(width: 3),
                                 Text(
-                                  'Enhance',
+                                  'Edit',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 10,

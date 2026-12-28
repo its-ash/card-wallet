@@ -10,8 +10,10 @@ import 'package:theme/theme.dart';
 import '../app/app_controller.dart';
 import '../core/bank_catalog.dart';
 import '../core/card_model.dart';
+import '../services/card_image_processor.dart';
 import '../widgets/visual_card.dart';
 import 'card_form_screen.dart';
+import 'card_photo_editor_screen.dart';
 
 class CardDetailScreen extends StatefulWidget {
   const CardDetailScreen({
@@ -107,6 +109,22 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           initialBack: initialBack,
           onShare: (bytes, side) =>
               _sharePhoto(bytes, '${card.kind.name}_$side'),
+          onSaveEdited: (bytes, isBack) async {
+            final latest = _ctrl.cardById(widget.cardId) ?? card;
+            await _ctrl.saveCard(
+              latest.copyWith(updatedAt: DateTime.now().toUtc()),
+              newFrontPhoto: isBack ? null : bytes,
+              newBackPhoto: isBack ? bytes : null,
+            );
+            if (!mounted) return;
+            setState(() {
+              if (isBack) {
+                _backPhoto = bytes;
+              } else {
+                _frontPhoto = bytes;
+              }
+            });
+          },
         ),
       ),
     );
@@ -290,7 +308,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 if (hasFront)
                   UiListTile(
                     hasBack ? 'Front Photo' : 'View Captured Photo',
-                    subtitle: 'Encrypted on device · tap to view & zoom',
+                    subtitle: 'Encrypted on device · tap to view, crop & edit',
                     leading: _PhotoThumb(
                       bytes: _frontPhoto,
                       loading: _loadingPhotos,
@@ -303,7 +321,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 if (hasBack)
                   UiListTile(
                     'Back Photo',
-                    subtitle: 'Encrypted on device · tap to view & zoom',
+                    subtitle: 'Encrypted on device · tap to view, crop & edit',
                     leading: _PhotoThumb(
                       bytes: _backPhoto,
                       loading: _loadingPhotos,
@@ -505,6 +523,7 @@ class _FullPhotoViewerScreen extends StatefulWidget {
     required this.backPhoto,
     required this.initialBack,
     required this.onShare,
+    required this.onSaveEdited,
   });
 
   final String title;
@@ -512,6 +531,7 @@ class _FullPhotoViewerScreen extends StatefulWidget {
   final Uint8List? backPhoto;
   final bool initialBack;
   final void Function(Uint8List bytes, String side) onShare;
+  final Future<void> Function(Uint8List bytes, bool isBack) onSaveEdited;
 
   @override
   State<_FullPhotoViewerScreen> createState() => _FullPhotoViewerScreenState();
@@ -519,17 +539,50 @@ class _FullPhotoViewerScreen extends StatefulWidget {
 
 class _FullPhotoViewerScreenState extends State<_FullPhotoViewerScreen> {
   late bool _showingBack;
+  Uint8List? _front;
+  Uint8List? _back;
 
   @override
   void initState() {
     super.initState();
-    _showingBack = widget.initialBack && widget.backPhoto != null;
+    _front = widget.frontPhoto;
+    _back = widget.backPhoto;
+    _showingBack = widget.initialBack && _back != null;
+  }
+
+  Future<void> _editCurrent({bool startOnCrop = false}) async {
+    final current = _showingBack ? _back : _front;
+    if (current == null) return;
+    final edited = await Navigator.of(context).push<EditedCardPhotoResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CardPhotoEditorScreen(
+          title: _showingBack ? 'Edit Back Photo' : 'Edit Front Photo',
+          rawSourceBytes: current,
+          initialQuad: CardQuad.full,
+          initialParams: CardEditParams.original,
+          initialCropTab: startOnCrop,
+          allowRescan: false,
+        ),
+      ),
+    );
+    if (!mounted || edited == null) return;
+    await widget.onSaveEdited(edited.photoBytes, _showingBack);
+    if (!mounted) return;
+    setState(() {
+      if (_showingBack) {
+        _back = edited.photoBytes;
+      } else {
+        _front = edited.photoBytes;
+      }
+    });
+    context.showToast('Photo saved', status: UiStatus.success);
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasBoth = widget.frontPhoto != null && widget.backPhoto != null;
-    final currentBytes = _showingBack ? widget.backPhoto : widget.frontPhoto;
+    final hasBoth = _front != null && _back != null;
+    final currentBytes = _showingBack ? _back : _front;
     final sideLabel = _showingBack ? 'Back' : 'Front';
 
     return Scaffold(
@@ -539,7 +592,12 @@ class _FullPhotoViewerScreenState extends State<_FullPhotoViewerScreen> {
         foregroundColor: Colors.white,
         title: Text('${widget.title} · $sideLabel'),
         actions: [
-          if (currentBytes != null)
+          if (currentBytes != null) ...[
+            IconButton(
+              icon: const Icon(Icons.tune_rounded),
+              tooltip: 'Edit contrast, saturation & crop',
+              onPressed: () => _editCurrent(startOnCrop: false),
+            ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: 'Share photo',
@@ -548,6 +606,7 @@ class _FullPhotoViewerScreenState extends State<_FullPhotoViewerScreen> {
                 _showingBack ? 'back' : 'front',
               ),
             ),
+          ],
         ],
       ),
       body: SafeArea(
@@ -585,19 +644,44 @@ class _FullPhotoViewerScreenState extends State<_FullPhotoViewerScreen> {
                             child: Image.memory(
                               currentBytes,
                               fit: BoxFit.contain,
+                              gaplessPlayback: true,
                             ),
                           ),
                         ),
                       ),
                     ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: Text(
-                'Pinch to zoom',
-                style: TextStyle(color: Colors.white54, fontSize: 12),
+            if (currentBytes != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    UiButton(
+                      'Perspective Crop',
+                      icon: Icons.crop_free_rounded,
+                      variant: UiButtonVariant.secondary,
+                      size: UiSize.sm,
+                      onPressed: () => _editCurrent(startOnCrop: true),
+                    ),
+                    const SizedBox(width: 10),
+                    UiButton(
+                      'Adjust Color',
+                      icon: Icons.tune_rounded,
+                      size: UiSize.sm,
+                      onPressed: () => _editCurrent(startOnCrop: false),
+                    ),
+                  ],
+                ),
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(
+                  'Pinch to zoom',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
               ),
-            ),
           ],
         ),
       ),
