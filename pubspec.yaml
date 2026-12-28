@@ -1,7 +1,7 @@
 name: card
 description: "Card: offline encrypted credit card, Aadhaar, and PAN vault with camera OCR, bank card designs, and fingerprint lock."
 publish_to: 'none'
-version: 1.0.5+6
+version: 1.0.6+7
 
 environment:
   sdk: ^3.12.2
